@@ -1,0 +1,13 @@
+# 개인 파일 — 각자 PC에만 남고 저장소에는 절대 올리지 않는다
+node_modules/
+logs/
+state.json
+aliases.json
+settings.local.json
+.farm-token
+*.log
+
+# 시스템
+.DS_Store
+Thumbs.db
+dist/
