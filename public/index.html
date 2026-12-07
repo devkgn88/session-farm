@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세션 텃밭</title>
+<link rel="icon" href="/farm.ico">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<!-- 세션 텃밭 · © 2026 김가남 (Ganam Kim) · MIT License -->
+<header class="bar">
+  <span class="logo">🌱 세션 텃밭</span>
+  <span id="todayBoard" class="chip board" title="오늘"></span>
+  <button class="chip tab on" data-tab="farm">🌾 오늘의 밭</button>
+  <button class="chip tab" data-tab="barn">🧺 창고 <b id="barnCount" class="count">0</b></button>
+  <button id="newBtn" class="chip new">🌱 새로 심기</button>
+  <span class="sp"></span>
+  <label class="chip range" title="이 시간 안에 움직인 세션만 밭에 심어요">밭 범위
+    <select id="range">
+      <option value="60">1시간</option>
+      <option value="180">3시간</option>
+      <option value="720">12시간</option>
+      <option value="1440">24시간</option>
+      <option value="4320">3일</option>
+    </select>
+  </label>
+  <button id="updateBtn" class="chip update hidden" title="서버 코드가 바뀌었어요. 눌러서 적용">🔄 새 버전 적용</button>
+  <button id="mute" class="chip icon" title="소리 켜기/끄기">🔔</button>
+  <button id="helpBtn" class="chip icon" title="사용법 보기">❓</button>
+  <button id="langBtn" class="chip icon" title="Switch to English">🌐 EN</button>
+  <button id="secChip" class="chip sec" title="울타리(보안 단계) 바꾸기">🛡 표준</button>
+  <span id="providerChip" class="chip ai" title="연결된 AI">🔌 연결: …</span>
+  <span id="authText" class="auth-text unknown">확인 중…</span>
+  <button id="authBadge" class="chip" title="누르면 터미널에서 다시 로그인">🔑 로그인</button>
+</header>
+<div id="lostBar" class="lost-bar hidden"></div>
+
+<main>
+  <!-- 왼쪽: 밭 (또는 창고) -->
+  <section id="left" class="card">
+    <button id="cropToggle" class="crop-toggle compact-only" title="작물 목록 펼치기"><span class="ct-label">🌱 작물 고르기</span><span class="ct-arrow">▾</span></button>
+    <div id="farmView" class="view">
+      <h3>🌾 오늘의 밭 <span id="farmSum" class="sum"></span><span class="sp"></span><button id="farmerToggle" class="mini" title="농부 숨기기">🧑‍🌾</button></h3>
+      <div class="sky"><canvas id="skyCanvas"></canvas><canvas id="farmer" width="16" height="22"></canvas><div id="farmerBubble" class="farmer-bubble hidden"></div></div>
+      <div id="filters" class="filter"></div>
+      <div class="farm-wrap"><div id="farm" class="farm"><div id="beds" class="beds"></div></div><canvas id="weatherCanvas"></canvas></div>
+      <div id="list" class="list"></div>
+    </div>
+    <div id="barnView" class="view hidden">
+      <h3>🧺 창고 <span class="sum">밭에서 내려온 세션들</span></h3>
+      <div class="barn-head">
+        <span>대화 기록은 <b id="retention">30</b>일 지나면 자동 삭제돼요. 오래된 것부터 정리하세요.</span>
+        <label class="chk"><input type="checkbox" id="showHarvested"> 수확한 것도 보기</label>
+      </div>
+      <div id="barnList" class="list barn"></div>
+    </div>
+    <div id="credit" class="credit" title="Session Farm · MIT License · © 2026 김가남 (Ganam Kim)">🌱 Session Farm <span id="appVer"></span> · made by 김가남</div>
+  </section>
+
+  <!-- 가운데: 고른 작물의 대화 + 입력창 -->
+  <section id="right" class="card">
+    <button id="inboxBar" class="inbox-bar hidden" title="농부 질문함 열기"></button>
+    <div id="detail">
+      <div id="liveBox" class="hidden"></div>
+      <div id="detailBody">
+        <div class="empty"><div class="big">🌱</div><p>왼쪽 밭의 작물을 눌러 보세요.<br>작물 하나가 세션 하나예요.</p></div>
+      </div>
+    </div>
+    <div id="inlineInbox" class="inline-inbox hidden"></div>
+    <div id="composer" class="composer hidden">
+      <div class="modes">
+        <span class="lbl">권한</span>
+        <button class="mode" data-mode="default" title="수정·실행 때마다 허용/거절을 물어봐요">🛡 하나하나</button>
+        <button class="mode" data-mode="acceptEdits" title="파일 수정은 바로, 명령 실행만 물어봐요">✏️ 수정 자동</button>
+        <button class="mode" data-mode="plan" title="아무것도 바꾸지 않고 계획만 세워요">📋 계획만</button>
+        <button class="mode" data-mode="bypassPermissions" title="묻지 않고 전부 진행해요">⚡ 전부 허용</button>
+        <span class="model-pick">🧠 <select id="modelSel" class="model-sel" title="이 작물이 쓸 모델 — 다음 질문부터 적용"><option value="default">기본</option></select></span>
+        <span class="sp"></span>
+        <span id="connInfo" class="conn"></span>
+      </div>
+      <div id="lockMsg" class="lock hidden"></div>
+      <div id="secretWarn" class="secret-warn hidden"></div>
+      <div class="input-row">
+        <textarea id="prompt" rows="3" placeholder="이 작물(세션)에 이어서 물어보기 — Enter 보내기, Shift+Enter 줄바꿈"></textarea>
+        <div class="input-btns">
+          <button id="sendBtn" class="btn primary">💧 물 주기</button>
+          <button id="stopBtn" class="btn warn hidden">⏹ 멈추기</button>
+          <button id="closeBtn" class="btn hidden" title="텃밭의 연결을 닫아요">🔌 닫기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 오른쪽: 농부 질문함 + 사용량 -->
+  <section id="inbox" class="card">
+    <h3>🐔 농부 질문함 <span id="inboxCount" class="count hidden">0</span>
+      <span class="sp"></span><label class="chk" title="고른 작물의 질문만 보기"><input type="checkbox" id="inboxMine"> 이 작물만</label><button id="inboxClose" class="drawer-close compact-only" title="닫기">✕</button></h3>
+    <div id="inboxList" class="inbox-list"></div>
+    <div id="usagePanel" class="usage">
+      <div class="usage-head"><b>📊 사용량</b><span id="usagePlan" class="usage-plan"></span><span class="sp"></span><button id="usageRefresh" class="mini" title="지금 새로 확인">↻</button></div>
+      <div id="usageLimits"></div>
+      <div id="usageToday" class="usage-today"></div>
+      <div id="usageCurrent" class="usage-current"></div>
+    </div>
+  </section>
+</main>
+
+<!-- 🌱 새로 심기 -->
+<div id="newModal" class="modal hidden">
+  <div class="dialog">
+    <div class="dlg-head"><span class="npc">🌱</span><div><div class="dlg-who">새로 심기</div><div class="dlg-sub">새 세션을 시작해요. 같은 폴더면 같은 텃밭 칸에 자라요</div></div></div>
+    <div class="fld">작업 폴더
+      <div class="cwd-row"><select id="newCwd"></select><button id="pickDir" class="btn" type="button" title="목록에 없는 폴더를 고르기">📂 다른 폴더…</button></div>
+    </div>
+    <label class="fld">권한
+      <select id="newMode">
+        <option value="default">🛡 하나하나</option>
+        <option value="acceptEdits">✏️ 수정 자동</option>
+        <option value="plan">📋 계획만</option>
+        <option value="bypassPermissions">⚡ 전부 허용</option>
+      </select></label>
+    <label class="fld">모델<select id="newModel"><option value="default">기본</option></select></label>
+    <label class="fld">첫 부탁<textarea id="newPrompt" rows="4" placeholder="무엇을 할까요?"></textarea></label>
+    <div id="newSecretWarn" class="secret-warn hidden"></div>
+    <div class="actions right">
+      <button id="newGo" class="btn primary">🌱 심기</button>
+      <button class="btn" data-close="newModal">취소</button>
+    </div>
+  </div>
+</div>
+
+<!-- 🛡 울타리(보안 단계) -->
+<div id="secModal" class="modal hidden">
+  <div class="dialog">
+    <div class="dlg-head"><span class="npc">🛡</span><div><div class="dlg-who">울타리 (보안 단계)</div><div class="dlg-sub">질문을 보내기 전에 무엇을 검사할지 골라요. 검사는 이 PC 안에서만 해요</div></div></div>
+    <div class="levels">
+      <label class="level"><input type="radio" name="secLevel" value="light"><div><b>🌱 간편 <small>Light</small></b><span>비밀키(API 키·토큰·개인 키·비밀번호 값)만 봐요. 걸려도 경고만 하고 그대로 보낼 수 있어요.</span></div></label>
+      <label class="level"><input type="radio" name="secLevel" value="basic"><div><b>🌿 표준 <small>Basic · 기본</small></b><span>+ 개인정보(메일·전화·주민번호·카드·계좌)와 사람 이름. <b>이름표로 바꿔 보내기</b>를 권해요. 그대로 보내기도 돼요.</span></div></label>
+      <label class="level"><input type="radio" name="secLevel" value="tight"><div><b>🌳 엄격 <small>Tight</small></b><span>표준 + 외부 비밀키 스캐너(gitleaks 등). 뭐든 걸리면 <b>그대로 보내기를 막아요</b>. 로그에 질문 내용을 남기지 않아요.</span></div></label>
+    </div>
+    <label class="fld" id="scannerFld">외부 스캐너 실행 파일 경로 (엄격 · 선택)
+      <input id="scannerPath" placeholder="예: C:\tools\gitleaks.exe — 비워 두면 내장 규칙만 써요"></label>
+    <label class="chk" id="logFld"><input type="checkbox" id="logPrompts"> 로그 파일에 질문 내용 앞부분 남기기 (문제가 생겼을 때 원인 찾기용 · 기본은 안 남김)</label>
+    <div class="actions right">
+      <button id="secSave" class="btn primary">저장</button>
+      <button class="btn" data-close="secModal">취소</button>
+    </div>
+  </div>
+</div>
+
+<!-- ❓ 사용법: 처음 열 때 한 번 자동, 그 뒤엔 헤더 ❓ 버튼 -->
+<div id="helpModal" class="modal hidden">
+  <div class="dialog help">
+    <div class="dlg-head"><span class="npc">🧑‍🌾</span><div><div class="dlg-who">세션 텃밭 사용법</div><div class="dlg-sub">AI 작업 세션을 텃밭처럼 한눈에 보고, 여기서 바로 이어서 부탁해요</div></div>
+      <span class="sp"></span><button class="drawer-close help-x" data-close="helpModal" title="닫기">✕</button></div>
+    <div class="help-grid">
+      <div class="help-card"><h4>🌱 작물 = 세션, 텃밭 칸 = 폴더</h4>
+        <p>최근 세션이 작물로 자라요. 같은 작업 폴더에서 나온 세션은 같은 텃밭 칸에 모여요. 칸 이름표의 작물 그림을 누르면 작물 종류를 바꿀 수 있어요.</p>
+        <p class="help-dots"><span>🌱 자라는 중</span><span>💧 물 주세요 <small>(내 답 기다림)</small></span><span>✨ 방금 열림</span><span>🧺 수확 가능</span><span>🐛 벌레 <small>(멈춤·오류)</small></span></p></div>
+      <div class="help-card"><h4>💧 이어서 부탁하기</h4>
+        <p>작물을 누르고 아래 입력창에 적은 뒤 <b>💧 물 주기</b>. <b>Enter</b> 보내기, <b>Shift+Enter</b> 줄바꿈.</p>
+        <p>🧠 모델은 작물마다 고를 수 있어요. 가벼운 부탁엔 가벼운 모델!</p></div>
+      <div class="help-card"><h4>🛡 권한 4가지</h4>
+        <p><b>하나하나</b> 수정·실행 때마다 물어봐요<br><b>수정 자동</b> 파일 수정은 바로, 명령 실행만 물어봐요<br><b>계획만</b> 아무것도 안 바꾸고 계획만 세워요<br><b>전부 허용</b> 묻지 않고 다 해요 (조심!)</p></div>
+      <div class="help-card"><h4>🐔 농부 질문함</h4>
+        <p>AI가 "이거 해도 돼요?" 하고 물으면 오른쪽 질문함에 카드가 쌓여요. <b>허용 / 거절</b>을 눌러 주세요.</p>
+        <p>답하기 전까지 그 작물은 기다리고 있어요.</p></div>
+      <div class="help-card"><h4>🛡 울타리 (보안 단계)</h4>
+        <p>보내기 전에 비밀키·개인정보를 이 PC 안에서 검사해요. 헤더의 🛡 칩에서 <b>간편 / 표준 / 엄격</b>을 골라요.</p>
+        <p>이름·메일은 <b>[이름1]</b> 같은 이름표로 바꿔 보낼 수 있고, 화면에서는 원래대로 보여요.</p></div>
+      <div class="help-card"><h4>💡 알아 두면 좋아요</h4>
+        <p>· 창을 반쪽으로 줄이면 <b>작업 모드</b> (답 + 입력창 위주)<br>· 다 끝난 세션은 <b>🧺 수확</b>해서 창고로<br>· 터미널 등에서 열려 있는 세션은 💻 표시, 여기선 잠겨요<br>· 내 계정으로 로그인한 AI를 그대로 써요</p></div>
+    </div>
+    <p class="help-foot">자세한 내용은 앱 폴더의 <b>README.md</b>에 있어요. 이 안내는 오른쪽 위 <b>❓</b>로 언제든 다시 볼 수 있어요.</p>
+  </div>
+</div>
+
+<div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+<div id="toast" class="toast hidden"></div>
+<script src="/i18n.js"></script>
+<script src="/app.js"></script>
+<script src="/crops.js"></script>
+<script src="/farm.js"></script>
+<script src="/live.js"></script>
+<script src="/seasons.js"></script>
+<script src="/farmer.js"></script>
+</body>
+</html>
