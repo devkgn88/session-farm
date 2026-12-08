@@ -7,7 +7,7 @@ const os = require('os');
 const { spawn } = require('child_process');
 const providers = require('./providers'); // 🔌 AI 연결 부품 (지금은 Claude)
 const ai = providers.ai;
-const security = require('./security'); // 🛡 울타리: 보내기 전 검사·이름표
+const security = require('./security'); // 울타리: 보내기 전 검사·이름표
 const { flash, windowOpen } = require('./flash');
 const { registerProtocol } = require('./protocol');
 const { pickFolder } = require('./picker');
@@ -249,7 +249,7 @@ const server = http.createServer(async (req, res) => {
     }
     return send(res, 200, { current: ai.id, list: providers.list() });
   }
-  // 🛡 울타리 설정: 단계(간편/표준/엄격) · 로그에 질문 남기기 · 외부 스캐너 경로
+  // 울타리 설정: 단계(간편/표준/엄격) · 로그에 질문 남기기 · 외부 스캐너 경로
   if (url.pathname === '/api/security') {
     if (req.method === 'POST') {
       try { return send(res, 200, security.update(await readBody(req))); } catch (e) { return send(res, 400, { error: String(e.message || e) }); }

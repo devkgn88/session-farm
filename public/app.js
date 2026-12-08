@@ -45,6 +45,7 @@ async function poll() {
   detectFinished();
   renderLists();
   renderDetail();
+  if (firstLoad) renderNews();
   firstLoad = false;
 }
 
@@ -80,24 +81,56 @@ function detectFinished() {
     const prev = prevStatus.get(s.id);
     if (!firstLoad && prev && prev !== 'done' && s.status === 'done') {
       window.farmerEvent?.('happy');
-      toast(`🍅 [${s.title}] 열매가 열렸어요!`);
       chime();
+      addNews('done', s);
       desk(`🍅 열매가 열렸어요 · ${s.title}`, firstLine(s.lastAnswer) || '작물을 눌러 답을 확인하세요', { tag: 'sess-' + s.id, id: s.id });
     }
     if (!firstLoad && prev === 'growing' && s.status === 'waiting') {
-      toast(`💧 [${s.title}] 물을 기다려요 (내 답 기다림)`);
       chime(true);
+      addNews('waiting', s);
       desk(`💧 물을 기다려요 · ${s.title}`, '농부 질문함에서 답해 주세요', { tag: 'ask-' + s.id, id: s.id });
     }
     if (!firstLoad && prev && prev !== 'crashed' && s.status === 'crashed') {
-      toast(`🐛 [${s.title}] 벌레가 생겼어요 — 작물을 누르면 이유가 보여요`, 6000);
       window.farmerEvent?.('panic');
       chime(true);
+      addNews('crashed', s);
       desk(`🐛 벌레가 생겼어요 · ${s.title}`, s.crash?.kind === 'auth' ? '로그인이 끊겼어요' : s.crash?.kind === 'blocked' ? '훅이 질문을 막았어요' : '작물을 눌러 이유를 확인하세요', { tag: 'sess-' + s.id, id: s.id });
     }
     prevStatus.set(s.id, s.status);
   }
 }
+
+// ---------- 🔔 알림 칸 (질문함 아래) ----------
+// 작물 소식을 텃밭 안에 쌓아 둔다 — Windows 알림이 막혀 있어도 놓치지 않게. 최근 30개, 이 PC에만 기억
+const NEWS_KIND = { done: ['🍅', '열매가 열렸어요'], waiting: ['💧', '물을 기다려요'], crashed: ['🐛', '벌레가 생겼어요'], stopped: ['⚠️', '자라다가 멈췄어요'], blocked: ['🚫', '훅이 질문을 막았어요'] };
+const NEWS_PROBLEM = new Set(['crashed', 'stopped', 'blocked']);
+let news = store.get('news', []);
+function addNews(kind, s) {
+  // 같은 일이 실시간 이벤트와 목록 새로고침 양쪽에서 들어오면 한 번만 (먼저 온 자세한 쪽을 남김)
+  if (news.some(n => n.id === s.id && !n.read && Date.now() - n.ts < 15000 && (n.kind === kind || (NEWS_PROBLEM.has(n.kind) && NEWS_PROBLEM.has(kind))))) return;
+  news = [{ id: s.id, kind, title: s.title, ts: Date.now(), read: false }, ...news.filter(n => !(n.id === s.id && n.kind === kind && !n.read))].slice(0, 30);
+  store.set('news', news);
+  renderNews(true);
+}
+function renderNews(fresh) {
+  const unread = news.filter(n => !n.read).length;
+  $('#newsCount').textContent = unread; $('#newsCount').classList.toggle('hidden', !unread);
+  $('#newsRead').disabled = !unread;
+  if (typeof renderInbox === 'function') renderInbox(); // 작업 모드: 위쪽 띠에 "🔔 새 알림 N개"
+  $('#newsList').innerHTML = news.length ? news.map((n, i) => {
+    const [icon, label] = NEWS_KIND[n.kind] || ['🔔', ''];
+    const s = data.sessions.find(x => x.id === n.id), num = s && planted.includes(s) ? numOf(s) : 0;
+    const name = (num ? num + '. ' : '') + (s?.title || n.title || '');
+    return `<button class="news-item k-${n.kind} ${n.read ? '' : 'unread'} ${fresh && i === 0 ? 'pop' : ''}" data-news="${i}" title="${esc(icon + ' ' + label + ' · ' + name)}">
+      <span class="ni">${icon}</span><span class="nt">${esc(name)}</span><span class="na">${fmtAgo(n.ts)}</span></button>`;
+  }).join('') : '<div class="news-empty">작업이 끝나거나 답을 기다리면 여기에 쌓여요</div>';
+}
+document.addEventListener('click', e => {
+  const it = e.target.closest('[data-news]');
+  if (it) { const n = news[+it.dataset.news]; if (!n) return; n.read = true; store.set('news', news); renderNews(); if (data.sessions.some(x => x.id === n.id)) select(n.id); }
+  if (e.target.closest('#newsRead')) { news.forEach(n => (n.read = true)); store.set('news', news); renderNews(); }
+});
+setInterval(() => { if (!document.hidden && news.length) renderNews(); }, 60 * 1000);
 
 // ---------- 공통 ----------
 function fmtAgo(ms) {
@@ -334,18 +367,28 @@ document.addEventListener('toggle', e => {
   d.open ? openTurns.add(d.dataset.key) : openTurns.delete(d.dataset.key);
 }, true);
 
+// 작물 버튼(수확하기 등) 바로 아래 안내 — 다시 그리면 사라짐
+function actNote(msg) {
+  const acts = document.querySelector('#detailBody .actions'); if (!acts) return;
+  let n = acts.nextElementSibling;
+  if (!n?.classList.contains('field-note')) { n = document.createElement('div'); n.className = 'field-note'; acts.after(n); }
+  n.textContent = msg;
+}
 async function act(kind, el) {
   if (kind === 'copy') {
-    try { await navigator.clipboard.writeText(el.dataset.cmd); toast('📋 복사했어요'); } catch { toast('복사 실패'); }
+    const was = el.textContent;
+    try { await navigator.clipboard.writeText(el.dataset.cmd); el.textContent = '✓ 복사됨'; } catch { el.textContent = '복사 실패'; }
+    setTimeout(() => { el.textContent = was; }, 1500);
     return;
   }
   const s = data.sessions.find(x => x.id === selectedId);
   if (!s) return;
   if (kind === 'rename') { startRename(s); return; }
   const mark = kind === 'harvest' ? 'harvested' : kind === 'pin' ? 'pinned' : null;
+  if (mark === 'harvested' && s.status === 'growing') return actNote('아직 자라는 중이라 수확할 수 없어요');
   const r = await fetch('/api/mark', { method: 'POST', body: JSON.stringify({ id: s.id, mark }) });
-  if (r.status === 409) { const j = await r.json().catch(() => ({})); toast('🌱 ' + (j.message || '아직 자라는 중이라 수확할 수 없어요'), 6000); return; }
-  if (mark === 'harvested') { toast('🧺 수확해서 창고에 넣었어요'); chime(); window.farmerEvent?.('happy'); }
+  if (r.status === 409) { const j = await r.json().catch(() => ({})); return actNote(j.message || '아직 자라는 중이라 수확할 수 없어요'); }
+  if (mark === 'harvested') { chime(); window.farmerEvent?.('happy'); }
   detailSig = '';
   await poll();
 }
@@ -366,27 +409,33 @@ function chime(alt) {
     });
   } catch {}
 }
-let toastTimer;
-function toast(msg, ms = 3500) {
-  const t = $('#toast');
-  t.textContent = msg; t.classList.remove('hidden');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
+// 그 자리 안내: 입력칸·창 바로 아래 한 줄 — 토스트 대신 문제가 생긴 곳에서 말한다 (msg 비우면 지움)
+function fieldNote(sel, msg, inputSel) {
+  const el = $(sel); if (!el) return;
+  el.textContent = msg || ''; el.classList.toggle('hidden', !msg);
+  if (inputSel) $(inputSel)?.classList.toggle('invalid', !!msg);
 }
-// 창을 안 보고 있을 때: 작업 표시줄 깜빡임 + (허용된 경우) Windows 알림
+// 창을 안 보고 있을 때: 작업 표시줄 깜빡임 + (브라우저가 허락해 둔 경우에만) Windows 알림. 텃밭 안에는 🔔 알림 칸에 쌓인다
 const firstLine = t => String(t || '').replace(/[#*`>|]/g, '').split(/\r?\n/).map(x => x.trim()).find(Boolean)?.slice(0, 120) || '';
 function desk(title, body, { tag, id } = {}) {
-  if (document.hasFocus() && !document.hidden) return;
+  if (document.hasFocus() && !document.hidden) return false;
   fetch('/api/flash', { method: 'POST' }).catch(() => {});
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (!('Notification' in window) || Notification.permission !== 'granted') return false;
   try {
     const L = window.FarmLang?.tr || (x => x); title = L(title); body = body && L(body);
-    const n = new Notification(title, { body: body || '', tag: tag || undefined, silent: muted });
+    // 소리는 텃밭 소리(chime)만 — 두 번 울리지 않게 알림은 조용히
+    const n = new Notification(title, { body: body || '', tag: tag || undefined, silent: true, icon: '/farm.ico' });
     n.onclick = () => { window.focus(); if (id) select(id); n.close(); };
-  } catch {}
+    return true;
+  } catch { return false; }
 }
 
 // ---------- 고르기 · 탭 ----------
-function select(id) { selectedId = id; detailSig = ''; renderDetail(); renderLists(); renderLive(); renderInbox(); renderUsageCurrent(); }
+function select(id) {
+  // 그 작물을 보러 왔으면 그 작물 알림은 읽은 걸로
+  if (news.some(n => n.id === id && !n.read)) { news.forEach(n => { if (n.id === id) n.read = true; }); store.set('news', news); renderNews(); }
+  if (id !== selectedId) fieldNote('#composerNote', '', '#prompt');
+  selectedId = id; detailSig = ''; renderDetail(); renderLists(); renderLive(); renderInbox(); renderUsageCurrent(); }
 document.addEventListener('click', e => {
   const pick = e.target.closest('[data-id]');
   if (pick && !e.target.closest('button.kind')) select(pick.dataset.id);
@@ -404,55 +453,63 @@ document.addEventListener('click', e => {
     if (compactMQ.matches) setListOpen(true);
   }
 });
-$('#range').value = String(rangeMin);
-$('#range').addEventListener('change', e => { rangeMin = +e.target.value; store.set('range', rangeMin); arrange(); renderLists(); });
+// ---------- ⚙️ 설정 창 (고르면 바로 적용) ----------
+const RANGE_LABEL = { 60: '1시간', 180: '3시간', 720: '12시간', 1440: '24시간', 4320: '3일' };
+function syncSettings() {
+  const cur = { range: String(rangeMin), sound: muted ? 'off' : 'on', lang: window.FarmLang?.lang || 'ko', farmer: store.get('farmer', true) ? 'on' : 'off' };
+  for (const seg of document.querySelectorAll('#setModal .seg')) for (const b of seg.children) b.classList.toggle('on', b.dataset.v === cur[seg.dataset.set]);
+}
+$('#settingsBtn').addEventListener('click', () => { syncSettings(); $('#setModal').classList.remove('hidden'); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('#setModal .seg [data-v]'); if (!b) return;
+  const k = b.parentElement.dataset.set, v = b.dataset.v;
+  if (k === 'range') { rangeMin = +v; store.set('range', rangeMin); arrange(); renderLists(); }
+  if (k === 'sound') { muted = v === 'off'; store.set('muted', muted); if (!muted) chime(); }
+  if (k === 'lang' && v !== window.FarmLang?.lang) return window.FarmLang.set(v); // 언어는 새로고침해서 바뀜
+  if (k === 'farmer') window.farmerShow?.(v === 'on');
+  syncSettings();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#setModal').classList.add('hidden'); });
 $('#showHarvested').checked = store.get('showHarvested', true);
 $('#showHarvested').addEventListener('change', e => { store.set('showHarvested', e.target.checked); renderLists(); });
-const setMute = () => { $('#mute').textContent = muted ? '🔕' : '🔔'; };
 // ❓ 사용법: 처음 열 때 한 번 자동
 $('#helpBtn').addEventListener('click', () => $('#helpModal').classList.remove('hidden'));
 if (!store.get('helpSeen', false)) { store.set('helpSeen', true); setTimeout(() => $('#helpModal').classList.remove('hidden'), 700); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#helpModal').classList.add('hidden'); document.body.classList.remove('drawer-open'); $('#drawerBackdrop').classList.add('hidden'); } });
-$('#mute').addEventListener('click', () => { muted = !muted; store.set('muted', muted); setMute(); if (!muted) chime(); });
-setMute();
 
 // ---------- 연결된 AI · 로그인 상태 ----------
 let providerInfo = null;
 async function loadProvider() {
   try { providerInfo = await (await fetch('/api/providers', { cache: 'no-store' })).json(); } catch { return; }
   const cur = providerInfo.list.find(p => p.current);
-  $('#providerChip').textContent = `🔌 연결: ${cur?.label || providerInfo.current}`;
+  $('#providerChip').textContent = cur?.label || providerInfo.current;
   $('#providerChip').title = '연결할 AI: ' + providerInfo.list.map(p => `${p.label}${p.ready ? '' : ' (준비 중)'}`).join(' · ');
-  $('#authBadge').textContent = `🔑 ${cur?.label || ''} 로그인`;
+  $('#authBadge').textContent = '🔑 로그인';
 }
 async function loadAuth() {
   let a;
   try { a = await (await fetch('/api/auth', { cache: 'no-store' })).json(); } catch { return; }
-  const t = $('#authText');
+  const t = $('#authBadge');
   authMissing = a.level === 'missing';
   if (a.loggingIn) return showAuthWaiting();
-  t.className = 'auth-text ' + (a.level === 'ok' ? 'ok' : a.level === 'expired' || authMissing ? 'expired' : 'unknown');
-  t.textContent = a.kind === 'apikey' ? '🔑 API 키 사용' : a.level === 'ok' ? '✅ 로그인됨' : a.level === 'expired' ? '⛔ 로그인 필요' : authMissing ? '⛔ Claude 없음' : '확인 중…';
-  t.title = a.authError ? `인증 실패: ${a.authError.message}` : a.method ? `로그인 방식: ${a.method}` : '';
+  // 로그인 상태는 🔑 로그인 버튼 색으로만: 초록 = 로그인됨 · 빨강 = 로그인 필요 (자세한 건 마우스 올리면)
+  const ok = a.level === 'ok', checking = !ok && a.level !== 'expired' && !authMissing;
+  t.className = 'chip auth ' + (ok ? 'ok' : checking ? '' : 'expired');
+  const detail = a.authError ? `인증 실패: ${a.authError.message}` : authMissing ? 'Claude 실행 파일을 찾지 못했어요' : a.kind === 'apikey' ? 'API 키 사용' : a.method && a.method !== 'none' ? `로그인 방식: ${a.method}` : '';
+  t.title = (ok ? '로그인돼 있어요 · 누르면 다시 로그인' : checking ? '로그인 확인 중…' : '로그인이 필요해요 · 누르면 로그인') + (detail ? `
+${detail}` : '');
   if (a.level === 'expired' && store.get('authWarned') !== 'expired') {
     store.set('authWarned', 'expired');
-    toast('🔑 로그인이 필요해요. 오른쪽 위 [🔑 로그인]을 눌러 주세요.', 9000);
     desk('🔑 로그인이 필요해요', '세션 텃밭의 [🔑 로그인]을 눌러 다시 로그인하세요', { tag: 'auth' });
   }
   if (a.level === 'ok') store.set('authWarned', null);
 }
-// 로그인 창이 열려 있는 동안: 무엇을 기다리는지 보여 준다 (끝나면 서버가 바로 알려 줌 → onAuthEvent)
-function showAuthWaiting() {
-  const t = $('#authText');
-  t.className = 'auth-text unknown waiting';
-  t.textContent = '⏳ 로그인 기다리는 중…';
-  t.title = '열린 로그인 창(브라우저)에서 로그인을 마치면 바로 바뀌어요';
-}
+// 로그인 창이 열려 있는 동안엔 따로 표시하지 않는다 (끝나면 서버가 바로 알려 줌 → onAuthEvent → ✓)
+function showAuthWaiting() {}
 function onAuthEvent(ev) {
   if (ev.phase === 'waiting') return showAuthWaiting();
   loadAuth();
-  if (ev.phase === 'ok') { toast('✅ 로그인됐어요! 바로 쓰면 돼요', 5000); chime(); }
-  else toast('⚠️ 로그인이 끝나지 않았어요. 다시 [🔑 로그인]을 눌러 주세요', 8000);
+  if (ev.phase === 'ok') chime(); // 헤더가 "✅ 로그인"으로 바뀜
 }
 var authMissing = false;
 async function openLogin() {
@@ -460,7 +517,6 @@ async function openLogin() {
   if (!confirm('로그인 창을 열까요?\n브라우저에서 내 Claude 계정으로 로그인하면, 끝나는 순간 텃밭에 바로 반영돼요.')) return;
   const r = await fetch('/api/login', { method: 'POST' });
   if (r.ok) showAuthWaiting();
-  else toast('⚠️ 로그인 창을 못 열었어요. 세션 텃밭을 다시 시작한 뒤 해 보세요', 7000);
 }
 $('#authBadge').addEventListener('click', openLogin);
 document.addEventListener('click', e => { if (e.target.closest('[data-login]')) openLogin(); });
@@ -474,7 +530,7 @@ async function checkVersion() {
   const b = $('#updateBtn');
   let r; try { r = await fetch('/api/version', { cache: 'no-store' }); } catch { return; }
   versionInfo = await r.json();
-  if (versionInfo.app) $('#appVer').textContent = 'v' + versionInfo.app;
+  if (versionInfo.app) { $('#appVer').textContent = 'v' + versionInfo.app; $('#setVer').textContent = 'v' + versionInfo.app; }
   b.classList.toggle('hidden', !versionInfo.outdated);
   b.textContent = versionInfo.queued ? '⏳ 다 자라면 적용' : '🔄 새 버전 적용';
   b.disabled = !!versionInfo.queued;
@@ -485,15 +541,15 @@ $('#updateBtn').addEventListener('click', async () => {
   if (!confirm('서버를 새 버전으로 다시 시작할까요?\n텃밭에 연결된 세션은 잠깐 끊기고, 다음에 질문을 보내면 이어서 열려요.')) return;
   const before = versionInfo.startedAt;
   const r = await fetch('/api/restart', { method: 'POST' });
-  if (!r.ok) { const j = await r.json().catch(() => ({})); toast('⚠️ ' + (j.error || '다시 시작하지 못했어요'), 7000); return; }
+  if (!r.ok) return;
   const queued = r.status === 202;
-  toast(queued ? '🔄 자라는 중인 작물이 끝나면 자동으로 새 버전을 적용할게요' : '🔄 서버를 다시 시작하는 중이에요…', queued ? 8000 : 15000);
+  if (!queued) { $('#updateBtn').textContent = '🔄 다시 시작하는 중…'; $('#updateBtn').disabled = true; }
   if (queued) { $('#updateBtn').textContent = '⏳ 다 자라면 적용'; $('#updateBtn').disabled = true; }
   for (let i = 0; i < (queued ? 3600 : 40); i++) {
     await new Promise(res => setTimeout(res, 500));
     try { const v = await (await fetch('/api/version', { cache: 'no-store' })).json(); if (v.startedAt !== before) { location.reload(); return; } } catch {}
   }
-  toast('⚠️ 서버가 다시 안 떠요. 다시시작.bat을 실행해 주세요', 9000);
+  // 서버가 안 돌아오면 위쪽 "서버가 꺼져 있어요 · 다시 켜기" 띠가 뜬다
 });
 checkVersion();
 setInterval(checkVersion, 30 * 1000);
@@ -558,7 +614,7 @@ function renderUsageCurrent() {
   const t = s.tokens || {};
   box.innerHTML = `${CROPS[cropOf(s)].emoji} 이 작물: <b>${esc(prettyModel(s.model))}</b> · 누적 출력 ${fmtTok(t.output)}`;
 }
-$('#usageRefresh').addEventListener('click', () => { toast('📊 사용량을 새로 확인하는 중…'); loadUsage(true); });
+$('#usageRefresh').addEventListener('click', () => { const b = $('#usageRefresh'); b.disabled = true; b.classList.add('spin'); Promise.resolve(loadUsage(true)).finally(() => { b.disabled = false; b.classList.remove('spin'); }); });
 loadUsage();
 setInterval(() => loadUsage(), 60 * 1000);
 
@@ -568,11 +624,12 @@ var renamingId = null, renameOrig = '', renameBusy = false;
 function startRename(s) {
   const box = document.querySelector('#detailBody .d-title');
   if (!box) return;
-  renamingId = s.id; renameOrig = s.title;
+  renamingId = s.id; renameOrig = s.title; renameErr = null;
   box.innerHTML = `<input class="rename-in" maxlength="80" value="${esc(s.title)}"> <button class="btn primary rename-ok">저장</button> <button class="btn rename-no">취소</button>`;
   const inp = box.querySelector('.rename-in');
   inp.focus(); inp.select();
 }
+let renameErr = null; // 이름 바꾸기 실패 → 입력칸 아래에 이유
 async function finishRename(save) {
   const inp = document.querySelector('.rename-in');
   const id = renamingId, title = (inp?.value || '').trim();
@@ -583,12 +640,22 @@ async function finishRename(save) {
       const r = await fetch('/api/rename', { method: 'POST', body: JSON.stringify({ id, title }) });
       const j = await r.json().catch(() => ({}));
       const s = data.sessions.find(x => x.id === id);
-      if (r.ok) { if (s) { s.title = j.title || title; s.renamed = true; } toast(`✏️ 이름을 "${j.title || title}"(으)로 바꿨어요`); }
-      else toast('⚠️ ' + (j.error || '이름을 못 바꿨어요'), 6000);
+      if (r.ok) { if (s) { s.title = j.title || title; s.renamed = true; } }
+      else renameErr = { id, msg: j.error || '이름을 못 바꿨어요' };
     }
   } finally {
     renameBusy = false;
-    detailSig = ''; renderDetail(); renderLists(); poll();
+    detailSig = ''; renderDetail(); renderLists();
+    if (renameErr) {
+      const { id: eid, msg } = renameErr, es = data.sessions.find(x => x.id === eid);
+      if (es && eid === selectedId) {
+        startRename(es);
+        const box = document.querySelector('#detailBody .d-title'), i = box?.querySelector('.rename-in');
+        if (i) { i.value = title; i.classList.add('invalid'); box.insertAdjacentHTML('beforeend', `<div class="field-note">${esc(msg)}</div>`); }
+      }
+      renameErr = null;
+    }
+    poll();
   }
 }
 document.addEventListener('keydown', e => {
@@ -601,3 +668,41 @@ document.addEventListener('mousedown', e => {
   else if (e.target.closest('.rename-no')) { e.preventDefault(); finishRename(false); }
 });
 document.addEventListener('focusout', e => { if (e.target.classList?.contains('rename-in')) setTimeout(() => { if (renamingId && document.activeElement?.classList?.contains('rename-in') !== true) finishRename(true); }, 0); });
+
+// ---------- 열 너비 조절 (경계선 끌기 · 더블클릭 = 기본값) ----------
+// 너비는 창 대비 비율로 저장해서 창 크기를 바꿔도 비율이 유지된다
+const COLS = { left: { v: '--lw', min: 300 }, inbox: { v: '--iw', min: 240 } };
+const MID_MIN = 380; // 가운데 상세는 최소 이 너비는 남긴다
+const mainEl = document.querySelector('main');
+function applyCols() {
+  const w = store.get('cols', {});
+  for (const [k, c] of Object.entries(COLS)) {
+    if (w[k]) mainEl.style.setProperty(c.v, (w[k] * 100).toFixed(2) + '%'); else mainEl.style.removeProperty(c.v);
+  }
+}
+document.querySelectorAll('.gutter').forEach(g => {
+  const side = g.dataset.side, other = side === 'left' ? 'inbox' : 'left';
+  g.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    g.setPointerCapture(e.pointerId);
+    g.classList.add('drag'); document.body.classList.add('resizing');
+    const rect = mainEl.getBoundingClientRect();
+    const inner = rect.width - 28 - 24; // 좌우 패딩 + 경계선·간격
+    const otherW = document.getElementById(other).getBoundingClientRect().width;
+    const move = ev => {
+      const x = side === 'left' ? ev.clientX - rect.left - 14 : rect.right - 14 - ev.clientX;
+      const px = Math.max(COLS[side].min, Math.min(x, inner - otherW - MID_MIN));
+      const w = store.get('cols', {});
+      w[side] = px / rect.width;
+      store.set('cols', w); applyCols();
+    };
+    const up = () => {
+      g.classList.remove('drag'); document.body.classList.remove('resizing');
+      g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+      window.dispatchEvent(new Event('resize')); // 하늘·날씨 캔버스 다시 맞추기
+    };
+    g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+  });
+  g.addEventListener('dblclick', () => { const w = store.get('cols', {}); delete w[side]; store.set('cols', w); applyCols(); window.dispatchEvent(new Event('resize')); });
+});
+applyCols();

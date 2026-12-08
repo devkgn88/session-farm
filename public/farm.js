@@ -57,7 +57,7 @@ function renderFarm() {
   }
   const score = g => Math.max(...g.list.map(s => ATTN[cropState(s)] * 100 + (s.id === selectedId ? 1000 : 0)));
   const beds = [...groups.values()].sort((a, b) => score(b) - score(a) || numOf(a.list[0]) - numOf(b.list[0]));
-  $('#farmSum').textContent = `텃밭 ${new Set(planted.map(bedKey)).size}칸 · 작물 ${planted.length}그루`;
+  $('#farmSum').textContent = `텃밭 ${new Set(planted.map(bedKey)).size}칸 · 작물 ${planted.length}그루 · 최근 ${RANGE_LABEL[rangeMin] || rangeMin + '분'}`;
 
   // 구조가 같으면 다시 만들지 않고 그림만 바꾼다 (깜빡임·클릭 씹힘 방지)
   const sig = beds.map(g => g.key + ':' + cropOf(g.list[0]) + ':' + (expandedBeds.has(g.key) ? 'x' : '') + ':' + g.list.map(s => s.id + cropState(s) + (s.id === selectedId ? '*' : '') + (s.openIn ? '@' : '')).join(',')).join('|');
@@ -78,7 +78,7 @@ function renderFarm() {
           <span class="name">${esc(g.name)}</span><small>${g.list.length}그루</small></div>
         <div class="soil">${shown.map(s => {
           const st = cropState(s);
-          return `<div class="crop ${st === 'fresh' ? 'fresh' : ''} ${s.id === selectedId ? 'sel' : ''}" data-id="${s.id}" title="${numOf(s)}. ${esc(s.title)} — ${STATE_LABEL[st]}">
+          return `<div class="crop ${st === 'fresh' ? 'fresh' : st === 'grow' ? 'growing' : ''} ${s.id === selectedId ? 'sel' : ''}" data-id="${s.id}" title="${numOf(s)}. ${esc(s.title)} — ${STATE_LABEL[st]}">
             <canvas width="20" height="24" data-state="${st}" data-kind="${kind}"></canvas>
             <span class="tag">${numOf(s)}</span>${st === 'thirsty' ? '<span class="bubble-w">💧</span>' : ''}${s.openIn ? '<span class="away" title="터미널 등에서 열려 있어요">💻</span>' : ''}</div>`;
         }).join('')}
@@ -133,7 +133,6 @@ document.addEventListener('click', e => {
     const cur = s ? cropOf(s) : CROP_ORDER[0];
     mine[k] = CROP_ORDER[(CROP_ORDER.indexOf(cur) + 1) % CROP_ORDER.length];
     store.set('cropOf', mine);
-    toast(`${CROPS[mine[k]].emoji} 이 텃밭엔 이제 ${CROPS[mine[k]].name}${eulReul(CROPS[mine[k]].name)} 심어요`);
     farmSig = ''; renderFarm(); detailSig = ''; renderDetail();
   }
 });

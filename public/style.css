@@ -25,14 +25,22 @@ button.chip:hover { filter: brightness(1.04); }
 .chip.range select { border: 0; background: transparent; font-weight: 600; font-size: 13px; }
 .count { background: var(--carrot); color: #fff; border-radius: 8px; padding: 0 6px; font-size: 11px; }
 .chip.tab:not(.on) .count { color: #fff; }
-.auth-text { font-size: 12.5px; font-weight: 700; white-space: nowrap; }
-.auth-text.ok { color: var(--sproutDk); } .auth-text.expired { color: #C0392B; } .auth-text.unknown { color: var(--muted); font-weight: 600; }
+/* 🔑 로그인 버튼 색 = 로그인 상태 (초록 = 됨 · 빨강 = 필요) */
+.chip.auth { cursor: pointer; }
+.chip.auth.ok { background: #E8F5D6; border-color: var(--sprout); color: var(--sproutDk); }
+.chip.auth.expired { background: #FDE8E4; border-color: #E07A6E; color: #B03A2E; }
 @keyframes blink { 50% { filter: brightness(1.12); } }
 .lost-bar { margin: 8px 14px 0; padding: 8px 14px; background: #FFE1D1; border: 2px solid #E8A07A; border-radius: 10px; font-size: 13px; font-weight: 700; }
 .lost-bar .btn { margin: 0 8px; } .lost-bar small { font-weight: 500; }
 
 /* ---------- 3단 ---------- */
-main { flex: 1; display: grid; grid-template-columns: minmax(460px, 34%) minmax(380px, 1fr) minmax(260px, 22%); gap: 14px; padding: 14px; min-height: 0; }
+/* 3열: 밭 | 상세 | 질문함. 밭은 기본으로 "텃밭 한 줄" 고정 너비(340px) — 창을 넓히면 가운데가 넓어진다. 경계선(.gutter)을 끌면 조절, 더블클릭하면 기본 */
+main { flex: 1; display: grid; grid-template-columns: var(--lw, 340px) 10px minmax(380px, 1fr) 10px var(--iw, 22%); grid-template-areas: "left g1 right g2 inbox"; column-gap: 2px; padding: 14px; min-height: 0; }
+#left { grid-area: left; min-width: 0; } #right { grid-area: right; } #inbox { grid-area: inbox; min-width: 0; } #g1 { grid-area: g1; } #g2 { grid-area: g2; }
+.gutter { cursor: col-resize; position: relative; touch-action: none; }
+.gutter::after { content: ""; position: absolute; top: 42%; bottom: 42%; left: 3px; width: 4px; border-radius: 3px; background: var(--line); opacity: .9; }
+.gutter:hover::after, .gutter.drag::after { top: 0; bottom: 0; background: var(--sprout); }
+body.resizing { cursor: col-resize; user-select: none; }
 .card { background: var(--cream); border: 3px solid var(--line); border-radius: 14px; padding: 12px; min-height: 0; display: flex; flex-direction: column; }
 .card h3 { margin: 0 0 8px; font-size: 15px; color: var(--sproutDk); display: flex; align-items: center; gap: 6px; }
 .sum { font-weight: 600; font-size: 12px; color: var(--muted); }
@@ -166,6 +174,12 @@ main { flex: 1; display: grid; grid-template-columns: minmax(460px, 34%) minmax(
 #prompt:focus { outline: none; border-color: var(--sprout); }
 #prompt:disabled { background: #EFE8D2; }
 .input-btns { display: flex; flex-direction: column; gap: 6px; }
+/* 그 자리 안내: 문제가 생긴 입력칸·카드·창 바로 아래 빨간 한 줄 (토스트 대신) */
+.field-note { color: #C0392B; font-size: 12.5px; font-weight: 700; margin: 5px 2px 0; line-height: 1.5; }
+.field-note::before { content: '❗ '; }
+textarea.invalid, select.invalid, input.invalid { border-color: #E07A6E !important; box-shadow: 0 0 0 2px rgba(224, 122, 110, .18); }
+.mini.spin { animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .secret-warn { background: #FFF6EC; border: 2px solid #F2C39A; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; font-size: 12.5px; }
 .secret-title { font-weight: 800; margin-bottom: 4px; }
 .secret-list { margin: 4px 0; padding-left: 18px; }
@@ -173,6 +187,31 @@ main { flex: 1; display: grid; grid-template-columns: minmax(460px, 34%) minmax(
 
 /* ---------- 질문함 ---------- */
 .inbox-list { flex: 1; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+/* 🔔 알림 칸: 질문함 아래 · 작물 소식(열매·물·벌레)이 쌓임 — 질문함이 대부분 비어 있어서 그 자리를 나눠 씀 */
+/* 오른쪽 칸: 같은 모양 상자 셋 (질문함은 남는 자리를 다 쓰고, 알림은 중간, 사용량은 내용만큼) */
+.side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.side-box { padding: 10px 12px; }
+.side-box h3 .mini { font-weight: 700; color: var(--ink); }
+.side-box h3 .mini:disabled { opacity: .4; cursor: default; }
+.inbox-box { flex: 1 1 0; min-height: 130px; }
+.news { flex: 0 0 auto; min-height: 0; }
+/* 알림은 딱 4줄 높이(30px × 4 + 간격 + 여백)까지 보이고 나머지는 안에서 스크롤 (최근 30개까지 기억) */
+.news-list { max-height: var(--news-h, 136px); scrollbar-width: thin; overflow-y: auto; overflow-x: hidden; padding: 2px; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+.news-item { display: flex; align-items: center; gap: 7px; width: 100%; text-align: left; border: 0; border-left: 4px solid transparent; border-radius: 6px; background: none; padding: 5px 8px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--ink); line-height: 20px; flex-shrink: 0; }
+.news-item:hover { background: #F7F2E2; }
+/* 안 읽음: 굵게 + 왼쪽 색 막대 (열매 초록 · 물 파랑 · 문제 갈색/주황) — 읽은 것도 글자는 진하게 */
+.news-item.unread { font-weight: 800; background: #fff; }
+.news-item.unread.k-done { border-left-color: var(--sprout); }
+.news-item.unread.k-waiting { border-left-color: var(--water); }
+.news-item.unread.k-crashed, .news-item.unread.k-blocked { border-left-color: var(--bug); }
+.news-item.unread.k-stopped { border-left-color: var(--carrot); }
+.news-item.pop { animation: news-pop 1.4s ease-out; }
+@keyframes news-pop { 0% { background: #E3F3CF; } 100% { background: #fff; } }
+.news-item .ni { font-size: 14px; width: 18px; text-align: center; flex-shrink: 0; }
+.news-item .nt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.news-item .na { font-size: 11.5px; font-weight: 600; white-space: nowrap; color: var(--muted); }
+.news-empty { color: var(--muted); font-size: 11.5px; text-align: center; padding: 8px 4px; }
+.inbox-list { min-height: 90px; }
 .inbox-empty { color: var(--muted); text-align: center; font-size: 13px; line-height: 1.7; padding: 26px 8px; }
 .icard { background: #fff; border: 2px solid var(--line); border-left: 6px solid var(--water); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; flex-shrink: 0; }
 .icard.kind-ask { border-left-color: #9b6bd6; } .icard.kind-plan { border-left-color: var(--carrot); }
@@ -201,7 +240,7 @@ main { flex: 1; display: grid; grid-template-columns: minmax(460px, 34%) minmax(
 .opt.on { border-color: var(--sprout); background: #E8F5D6; }
 
 /* ---------- 사용량 ---------- */
-.usage { margin-top: 10px; background: #fff; border: 2px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12px; flex-shrink: 0; }
+.usage { font-size: 12px; flex-shrink: 0; }
 .usage-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .usage-plan { color: var(--muted); font-size: 11px; }
 .usage-row { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; margin: 4px 0; }
@@ -225,7 +264,6 @@ main { flex: 1; display: grid; grid-template-columns: minmax(460px, 34%) minmax(
 .fld { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; margin: 10px 0; }
 .fld select, .fld textarea { font-weight: 500; padding: 6px; border: 2px solid var(--line); border-radius: 8px; background: #fff; font-size: 13px; }
 .cwd-row { display: flex; gap: 8px; } .cwd-row select { flex: 1; min-width: 0; } .cwd-row .btn { white-space: nowrap; font-size: 12px; }
-.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #fff; border: 3px solid var(--sprout); border-radius: 12px; padding: 10px 16px; font-weight: 700; font-size: 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, .15); z-index: 30; max-width: 80vw; }
 ::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #D8CDA8; border-radius: 6px; }
 .board:empty { display: none; }
 /* 하늘 띠 + 농부 */
@@ -235,10 +273,7 @@ main { flex: 1; display: grid; grid-template-columns: minmax(460px, 34%) minmax(
 .farmer-bubble { position: absolute; left: 70px; top: 8px; max-width: 70%; background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 5px 10px; font-size: 12.5px; font-weight: 600; box-shadow: 0 3px 10px rgba(0,0,0,.08); z-index: 2; }
 .farmer-bubble::before { content: ''; position: absolute; left: -8px; top: 14px; border: 6px solid transparent; border-right-color: var(--line); }
 .board { background: #EAF4DA; border-color: #CDE6AE; color: #3d5a1f; cursor: help; }
-/* 🛡 울타리 */
-.chip.sec { border-color: #CDE6AE; background: #F2F9E8; }
-.chip.sec.tight { border-color: #8FB86A; background: #DDEFC6; }
-.chip.sec.light { border-color: var(--line); background: #fff; }
+/* 울타리 */
 .levels { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 10px; }
 .level { display: flex; gap: 10px; align-items: flex-start; padding: 9px 11px; border: 2px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; font-size: 12.5px; line-height: 1.5; }
 .level:has(input:checked) { border-color: var(--sprout); background: #F2F9E8; }
@@ -254,8 +289,8 @@ main { flex: 1; display: grid; grid-template-columns: minmax(460px, 34%) minmax(
   .compact-only { display: inline-flex; }
   .bar { gap: 6px; padding: 6px 10px; }
   .logo { font-size: 16px; }
-  #providerChip, .chip.range { display: none; }
-  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; padding: 10px; }
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "left" "right"; gap: 10px; padding: 10px; }
+  .gutter { display: none; }
 
   /* 작물 바: 지금 고른 작물 ▾ → 누르면 밭(또는 창고)이 아래로 펼쳐짐 */
   #left { position: relative; z-index: 5; padding: 6px; overflow: visible; }
@@ -269,12 +304,23 @@ main { flex: 1; display: grid; grid-template-columns: minmax(460px, 34%) minmax(
 
   /* 질문함 띠 → 오른쪽 서랍 (사용량도 서랍 안) */
   .inbox-bar { flex-shrink: 0; margin-bottom: 8px; border: 2px solid #E0C24A; border-radius: 10px; background: #FFF3B0; cursor: pointer; text-align: left; font-size: 13px; font-weight: 700; padding: 7px 12px; animation: blink 1.6s steps(1) infinite; }
-  #inbox { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 90vw); z-index: 20; border-radius: 14px 0 0 14px; transform: translateX(calc(100% + 12px)); transition: transform .18s ease-out; }
+  #inbox { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 90vw); z-index: 20; border-radius: 14px 0 0 14px; background: var(--sky); padding: 10px; box-shadow: -8px 0 24px rgba(40, 50, 30, .2); transform: translateX(calc(100% + 12px)); transition: transform .18s ease-out; }
   body.drawer-open #inbox { transform: none; }
   .drawer-close { margin-left: 4px; border: 2px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; font-size: 12px; font-weight: 700; padding: 1px 8px; }
 }
 /* ❓ 사용법 */
 .dialog.help { width: min(860px, 100%); }
+/* ⚙️ 설정 창 */
+.dialog.settings { width: min(520px, 100%); }
+.set-grid { display: grid; grid-template-columns: 90px 1fr; gap: 12px 14px; align-items: center; margin: 6px 2px 14px; font-size: 13px; }
+.set-l { font-weight: 800; color: var(--ink); }
+.set-v { font-weight: 700; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; width: fit-content; }
+.seg button { border: 0; border-right: 1.5px solid var(--line); background: none; padding: 5px 11px; font-size: 12.5px; font-weight: 700; cursor: pointer; color: var(--muted); }
+.seg button:last-child { border-right: 0; }
+.seg button:hover { background: #F7F2E2; }
+.seg button.on { background: var(--sprout); color: #fff; }
+.set-foot { font-size: 11.5px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 8px; margin-bottom: 8px; }
 .help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .help-card { background: #fff; border: 2px solid var(--line); border-radius: 10px; padding: 8px 11px; font-size: 12.5px; line-height: 1.55; }
 .help-card h4 { margin: 0 0 4px; font-size: 13.5px; color: var(--sproutDk); }
@@ -283,4 +329,33 @@ main { flex: 1; display: grid; grid-template-columns: minmax(460px, 34%) minmax(
 .help-foot { font-size: 12px; color: var(--muted); margin: 10px 2px 0; }
 .help-x { align-self: flex-start; }
 html[lang="en"] .bar .chip { padding: 0 9px; } html[lang="en"] .bar { gap: 6px; }
-.auth-text.waiting { color: var(--water); animation: blink 1.4s steps(1) infinite; }
+
+/* 밭 칸이 좁아지면 텃밭을 한 줄로 (기본 .beds 규칙보다 뒤에 있어야 이김) */
+.farm { container-type: inline-size; }
+@container (max-width: 420px) { .beds { grid-template-columns: 1fr; } }
+.list { container-type: inline-size; }
+@container (max-width: 380px) { .row .p { display: none; } }
+/* 🌱 자라는 중(AI가 일하는 중): 칸이 연두색으로 은은하게 숨 쉬듯 빛남 + 물뿌리개(그림) */
+.crop.growing { animation: grow-glow 1.8s ease-in-out infinite; border-radius: 8px; }
+.crop.growing.sel { animation: grow-glow-sel 1.8s ease-in-out infinite; }
+@keyframes grow-glow { 0%, 100% { background: rgba(200, 245, 150, .12); box-shadow: 0 0 0 0 rgba(139, 195, 74, 0); } 50% { background: rgba(210, 250, 160, .55); box-shadow: 0 0 10px 3px rgba(139, 195, 74, .6); } }
+@keyframes grow-glow-sel { 0%, 100% { background: rgba(255, 255, 255, .3); box-shadow: 0 0 0 2px #fff; } 50% { background: rgba(210, 250, 160, .6); box-shadow: 0 0 0 2px #fff, 0 0 12px 3px rgba(139, 195, 74, .7); } }
+/* 울타리 배지: 새로 심기 창 (작물마다가 아니라 전체 공통이라 권한 버튼과 모양을 다르게) */
+.sec-badge { border: 1.5px dashed #CDE6AE; background: #F2F9E8; color: #3d5a1f; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; margin-left: 8px; }
+.sec-badge:hover { border-style: solid; filter: brightness(.97); }
+.sec-badge.light { background: #fff; border-color: var(--line); color: var(--muted); }
+.sec-badge.tight { background: #DDEFC6; border-color: #8FB86A; color: #2f4a17; }
+.dlg-head .sec-badge { align-self: flex-start; } /* 새로 심기 창: 제목 줄 오른쪽 위 */
+/* 울타리 팻말: 하늘 띠 울타리에 걸림 (울타리 모양 = 보안 단계, 그림은 seasons.js) */
+.fence-sign { position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%); z-index: 1; cursor: pointer;
+  background: #F3D9A8; border: 2px solid var(--soilDk); border-radius: 4px; box-shadow: 0 2px 0 rgba(90, 60, 30, .35); padding: 0 9px; line-height: 17px; font-size: 11.5px; font-weight: 800; color: #5a3d1c; white-space: nowrap; }
+.fence-sign:hover { filter: brightness(1.05); transform: translateX(-50%) rotate(-3deg); }
+.fence-sign.light { background: #FFF3DA; border-color: #C9A97A; color: var(--muted); }
+.fence-sign.tight { background: #E4C48E; border-color: #6E4A28; }
+/* 팻말 말풍선: 이 단계가 무엇을 검사하는지 (마우스 올리면 바로) */
+.fence-sign::after { content: attr(data-tip); position: absolute; top: calc(100% + 9px); left: 50%; transform: translateX(-50%); width: 270px; white-space: pre-line; text-align: left;
+  background: #fff; border: 2px solid var(--line); border-radius: 10px; padding: 7px 10px; font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--ink); box-shadow: 0 4px 14px rgba(0,0,0,.12);
+  opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 10; }
+.fence-sign:hover::after, .fence-sign:focus-visible::after { opacity: 1; }
+.fence-sign:not([data-tip])::after { display: none; }
+.sky:has(.fence-sign:hover) { z-index: 4; }

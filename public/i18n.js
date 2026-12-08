@@ -12,7 +12,7 @@
   window.FarmLang = { lang, set(l) { localStorage.setItem(KEY, JSON.stringify(l)); location.reload(); } };
   // 헤더 버튼은 언어와 상관없이 붙인다
   document.addEventListener('DOMContentLoaded', () => {
-    const b = document.getElementById('langBtn');
+    const b = document.getElementById('langBtn'); // (예전 헤더 버튼 — 지금은 ⚙️ 설정에서 바꿈)
     if (!b) return;
     b.textContent = lang === 'en' ? '🌐 KO' : '🌐 EN';
     b.title = lang === 'en' ? '한국어로 보기' : 'Switch to English';
@@ -23,7 +23,7 @@
   document.documentElement.lang = 'en';
 
   const STATE = { '🌱 자라는 중': '🌱 Growing', '💧 물 주세요': '💧 Needs water', '✨ 방금 열림': '✨ Just ripened', '🧺 수확 가능': '🧺 Ready to harvest', '🐛 벌레': '🐛 Bug' };
-  const MODE = { '🛡 하나하나': '🛡 Ask each time', '✏️ 수정 자동': '✏️ Auto-edit', '📋 계획만': '📋 Plan only', '⚡ 전부 허용': '⚡ Allow all' };
+  const MODE = { '✋ 하나하나': '✋ Ask each time', '✏️ 수정 자동': '✏️ Auto-edit', '📋 계획만': '📋 Plan only', '⚡ 전부 허용': '⚡ Allow all' };
   const SEC = { '🌱 간편': '🌱 Light', '🌿 표준': '🌿 Basic', '🌳 엄격': '🌳 Tight' };
   const CROP = { '토마토': 'tomatoes', '당근': 'carrots', '옥수수': 'corn', '딸기': 'strawberries', '가지': 'eggplants' };
   const TYPES = {
@@ -37,21 +37,25 @@
 
   const EXACT = new Map(Object.entries({
     ...STATE, ...MODE, ...SEC, ...TYPES, ...PERIOD,
-    '🛡 간편': '🛡 Light', '🛡 표준': '🛡 Basic', '🛡 엄격': '🛡 Tight',
+    '간편': 'Light', '표준': 'Basic', '엄격': 'Tight',
     // 창 제목·헤더
     '세션 텃밭': 'Session Farm', '🌱 세션 텃밭': '🌱 Session Farm', '오늘': 'Today',
     '🌾 오늘의 밭': "🌾 Today's Farm", '🧺 창고': '🧺 Barn', '🌱 새로 심기': '🌱 Plant new', '새로 심기': 'Plant new',
-    '밭 범위': 'Range', '1시간': '1 hour', '3시간': '3 hours', '12시간': '12 hours', '24시간': '24 hours', '3일': '3 days',
+    '밭 범위': 'Range', '설정': 'Settings', '고르면 바로 적용돼요': 'Changes apply right away', '소리': 'Sound', '켜기': 'On', '끄기': 'Off', '언어': 'Language', '농부': 'Farmer', '보이기': 'Show', '숨기기': 'Hide', '울타리': 'Fence', '1시간': '1 hour', '3시간': '3 hours', '12시간': '12 hours', '24시간': '24 hours', '3일': '3 days',
     '이 시간 안에 움직인 세션만 밭에 심어요': 'Only sessions active within this time are planted',
     '🔄 새 버전 적용': '🔄 Apply update', '⏳ 다 자라면 적용': '⏳ Applies when crops finish', '서버 코드가 바뀌었어요. 눌러서 적용': 'Server code changed. Click to apply',
-    '소리 켜기/끄기': 'Sound on/off', '사용법 보기': 'How to use', '울타리(보안 단계) 바꾸기': 'Change fence (security level)', '연결된 AI': 'Connected AI',
+    '소리 켜기/끄기': 'Sound on/off',
+    '🔔 알림': '🔔 Alerts', '모두 읽음': 'Mark all read', '알림을 모두 읽음으로': 'Mark all alerts as read', '눌러서 이 작물 보기': 'Click to see this crop',
+    '작업이 끝나거나 답을 기다리면 여기에 쌓여요': 'Alerts pile up here when work finishes or needs your answer',
+    '열매가 열렸어요': 'Ripened', '물을 기다려요': 'Needs water', '벌레가 생겼어요': 'Got a bug', '사용법 보기': 'How to use', '울타리(보안 단계) 바꾸기': 'Change fence (security level)', '연결된 AI': 'Connected AI',
     '🔌 연결: …': '🔌 AI: …', '확인 중…': 'Checking…', '🔑 로그인': '🔑 Login', '누르면 터미널에서 다시 로그인': 'Log in again in a terminal',
     '✅ 로그인됨': '✅ Logged in', '⏳ 로그인 기다리는 중…': '⏳ Waiting for login…',
     '열린 로그인 창(브라우저)에서 로그인을 마치면 바로 바뀌어요': 'Finish logging in in the browser window that opened — this updates right away',
     '✅ 로그인됐어요! 바로 쓰면 돼요': "✅ You're logged in! Ready to go",
     '⚠️ 로그인이 끝나지 않았어요. 다시 [🔑 로그인]을 눌러 주세요': "⚠️ Login didn't finish. Click [🔑 Log in] to try again",
     '⚠️ 로그인 창을 못 열었어요. 세션 텃밭을 다시 시작한 뒤 해 보세요': "⚠️ Couldn't open the login window. Restart Session Farm and try again",
-    '⛔ 로그인 필요': '⛔ Login needed', '⛔ Claude 없음': '⛔ Claude not found', '🔑 API 키 사용': '🔑 Using API key',
+    '⛔ 로그인 필요': '⛔ Login needed',
+    '모든 작물에 똑같이 적용돼요 · 보내기 전에 비밀키·개인정보를 내 PC에서 검사해요 (누르면 단계 바꾸기)': 'Applies to all crops · checks for secrets and personal data on this PC before sending (click to change level)', '⛔ Claude 없음': '⛔ Claude not found', '🔑 API 키 사용': '🔑 Using API key',
     // 왼쪽: 밭·창고
     '작물 목록 펼치기': 'Show crops', '작물 목록 접기': 'Hide crops', '🌱 작물 고르기': '🌱 Pick a crop', '🧺 창고에서 고르기': '🧺 Pick from barn',
     '농부 숨기기': 'Hide farmer', '농부 보이기': 'Show farmer', '이 텃밭에 심을 작물 바꾸기': 'Change the crop for this bed', '터미널 등에서 열려 있어요': 'Open in a terminal etc.',
@@ -87,6 +91,7 @@
     // 보내기 전 검사
     '🙈 이름표로 바꿔 보내기': '🙈 Send with name tags', '그대로 보내기': 'Send as is', '✏️ 고치기': '✏️ Edit',
     // 질문함
+    '끌어서 너비 조절 · 더블클릭하면 기본 크기': 'Drag to resize · double-click for default', '↔ 기본 너비로 되돌렸어요': '↔ Back to the default width',
     '🐔 농부 질문함': '🐔 Farmer Inbox', '이 작물만': 'This crop only', '고른 작물의 질문만 보기': "Only the selected crop's questions", '농부 질문함 열기': 'Open Farmer Inbox', '닫기': 'Close',
     '🔧 허락': '🔧 Permission', '❓ 질문': '❓ Question', '📋 계획': '📋 Plan', '❓ 질문이 있어요': '❓ A question for you', '📋 계획을 확인해 주세요': '📋 Please review the plan',
     '✅ 허용': '✅ Allow', '🚫 거절': '🚫 Deny', '❌ 거절': '❌ Deny', '✅ 이대로 진행': '✅ Go ahead', '✏️ 더 다듬기': '✏️ Refine more',
@@ -104,6 +109,7 @@
     '모델': 'Model', '첫 부탁': 'First request', '무엇을 할까요?': 'What should I do?', '🌱 심기': '🌱 Plant', '취소': 'Cancel', '저장': 'Save',
     // 울타리
     '울타리 (보안 단계)': 'Fence (security level)', '질문을 보내기 전에 무엇을 검사할지 골라요. 검사는 이 PC 안에서만 해요': 'Choose what to check before sending. Checks run only on this PC',
+    '울타리 — 모든 작물에 똑같이 적용돼요 (누르면 단계 바꾸기)': 'Fence — applies to all crops alike (click to change level)',
     '외부 스캐너 실행 파일 경로 (엄격 · 선택)': 'External scanner executable path (Tight · optional)',
     '예: C:\\tools\\gitleaks.exe — 비워 두면 내장 규칙만 써요': 'e.g. C:\\tools\\gitleaks.exe — leave empty to use built-in rules only',
     '로그 파일에 질문 내용 앞부분 남기기 (문제가 생겼을 때 원인 찾기용 · 기본은 안 남김)': 'Keep the start of each question in log files (for troubleshooting · off by default)',
@@ -112,11 +118,14 @@
     // 토스트·알림
     '📋 복사했어요': '📋 Copied', '복사 실패': 'Copy failed', '아직 자라는 중이라 수확할 수 없어요': "It's still growing, so it can't be harvested yet", '🧺 수확해서 창고에 넣었어요': '🧺 Harvested into the barn',
     '이름을 못 바꿨어요': "Couldn't rename", '선택지를 골라 주세요': 'Please pick an option', '⚠️ 이미 끝난 질문이에요': '⚠️ That question is already finished',
-    '첫 부탁을 적어 주세요': 'Please write your first request', '심지 못했어요': "Couldn't plant", '🌱 새 작물을 심었어요': '🌱 Planted a new crop',
+    '첫 부탁을 적어 주세요': 'Please write your first request', '✓ 복사됨': '✓ Copied', '로그인돼 있어요 · 누르면 다시 로그인': 'Logged in · click to log in again', '로그인 확인 중…': 'Checking login…', '로그인이 필요해요 · 누르면 로그인': 'Login needed · click to log in', 'Claude 실행 파일을 찾지 못했어요': "Couldn't find the Claude executable", 'API 키 사용': 'Using an API key', '🔄 다시 시작하는 중…': '🔄 Restarting…',
+    '이미 끝난 질문이에요': 'That question is already finished', '보내지 못했어요': "Couldn't send", '이름표로 바꾸지 못했어요. 직접 고쳐 주세요': "Couldn't replace with name tags. Please edit it yourself",
+    '비밀키나 개인정보처럼 보이는 게 있어요. 확인해 주세요': 'Something looks like a secret or personal data. Please check', '폴더 선택 창을 띄우지 못했어요': "Couldn't open the folder picker",
+    '저장하지 못했어요': "Couldn't save", '자라다가 멈췄어요': 'Stopped while growing', '훅이 질문을 막았어요': 'A hook blocked the question', '심지 못했어요': "Couldn't plant", '🌱 새 작물을 심었어요': '🌱 Planted a new crop',
     '📂 폴더 선택 창이 이미 열려 있어요 (다른 창 뒤에 있을 수 있어요)': '📂 The folder picker is already open (it may be behind another window)', '📂 폴더 선택 창을 띄우지 못했어요': "📂 Couldn't open the folder picker",
     '모델을 못 바꿨어요': "Couldn't change the model", '저장하지 못했어요': "Couldn't save", '권한을 못 바꿨어요': "Couldn't change permission",
     '⚠️ 바꿔 보내지 못했어요. 직접 고쳐 주세요': "⚠️ Couldn't replace them. Please edit it yourself", '↩ 막힌 질문을 입력창에 되돌려 놨어요. 고쳐서 다시 보내 주세요': '↩ The blocked question is back in the input. Edit and send again',
-    '🛡 비밀키나 개인정보처럼 보이는 게 있어요. 확인해 주세요': '🛡 Something looks like a secret or personal data. Please check', '다른 곳에 열려 있는 세션이에요': 'This session is open somewhere else', '보내기 실패': 'Send failed',
+    '⚠️ 비밀키나 개인정보처럼 보이는 게 있어요. 확인해 주세요': '⚠️ Something looks like a secret or personal data. Please check', '다른 곳에 열려 있는 세션이에요': 'This session is open somewhere else', '보내기 실패': 'Send failed',
     '📊 사용량을 새로 확인하는 중…': '📊 Checking usage…', '🔑 로그인이 필요해요. 오른쪽 위 [🔑 로그인]을 눌러 주세요.': '🔑 Please log in with [🔑 Login] at the top right.',
     '🔑 로그인 터미널을 열었어요. 로그인이 끝나면 저절로 바뀌어요': '🔑 Opened a login terminal. This updates by itself after you log in', '⚠️ 터미널을 못 열었어요. 터미널에서 claude auth login 으로 직접 로그인해 주세요': "⚠️ Couldn't open a terminal. Run claude auth login in a terminal yourself",
     '🔌 텃밭 서버와 연결이 끊겼어요. 다시 연결하는 중…': '🔌 Lost connection to the Farm server. Reconnecting…', '🔌 다시 연결됐어요': '🔌 Reconnected', '⏳ 켜는 중…': '⏳ Starting…', '🔌 다시 켜기': '🔌 Start again',
@@ -163,7 +172,7 @@
     [/다가오는 날/g, 'Coming up'], [/· 오늘!/g, '· Today!'],
     [HOLI_RE, m => HOLI[m]], [PERIOD_RE, m => PERIOD[m]],
     // 밭
-    [/^텃밭 (\d+)칸 · 작물 (\d+)그루$/, (_, b, c) => `${b} bed${b === '1' ? '' : 's'} · ${c} crop${c === '1' ? '' : 's'}`], [/^1그루$/, '1 crop'], [/^(\d+)그루$/, '$1 crops'], [/^\+(\d+)그루 더 보기 ▾$/, '+$1 more ▾'],
+    [/^텃밭 (\d+)칸 · 작물 (\d+)그루(?: · 최근 (.+))?$/, (_, b, c, r) => `${b} bed${b === '1' ? '' : 's'} · ${c} crop${c === '1' ? '' : 's'}${r ? ' · last ' + ({ '1시간': '1h', '3시간': '3h', '12시간': '12h', '24시간': '24h', '3일': '3d' }[r] || r) : ''}`], [/^1그루$/, '1 crop'], [/^(\d+)그루$/, '$1 crops'], [/^\+(\d+)그루 더 보기 ▾$/, '+$1 more ▾'],
     [/^전체 (\d+)$/, 'All $1'], [/^(\d+)번$/, '#$1'],
     [/^(.+) 이 텃밭엔 이제 (토마토|당근|옥수수|딸기|가지)[을를] 심어요$/, (_, e, c) => `${e} This bed now grows ${CROP[c]}`],
     [/ 텃밭 · (\d+)번$/, ' bed · #$1'], [/ 텃밭$/, ' bed'],
@@ -183,15 +192,18 @@
     [/^에 열려 있어요( \(작업 중\))?\. (.+?)[을를] 닫으면 여기서 바로 이어서 할 수 있어요\.$/, (_, b, w) => `${b ? ' (working)' : ''}. Close ${w} to continue here.`],
     [/^정책상 못 써요 — /, 'Blocked by policy — '], [/ \(정책상 금지\)$/, ' (blocked by policy)'],
     [/^⛔ 정책상 '전부 허용'은 못 써요 — /, "⛔ 'Allow all' is blocked by policy — "],
+    [/^보안 · (간편|표준|엄격)$/, (_, l) => 'Security · ' + ({ 간편: 'Light', 표준: 'Basic', 엄격: 'Tight' })[l]],
+    [/^울타리 · (간편|표준|엄격)$/, (_, l) => 'Fence · ' + ({ 간편: 'Light', 표준: 'Basic', 엄격: 'Tight' })[l]],
     [/^권한: (.+?)( — 묻지 않고 진행해요)?$/, (_, m, b) => `Permission: ${MODE[m] || m}${b ? ' — proceeds without asking' : ''}`],
     [/^기본 \((.+)\)$/, 'Default ($1)'],
     [/^🧠 이 작물은 이제 (.+)로 키워요$/, '🧠 This crop now uses $1'], [/^🧠 다음 질문부터 (.+)로 키워요$/, '🧠 Uses $1 from the next question'],
-    [/^🛡 울타리를 (.+)\(으\)로 바꿨어요$/, (_, l) => `🛡 Fence set to ${SEC[l] || l}`],
-    [/^🛡 보내기 전에 확인해 주세요 — (.+)처럼 보이는 게 (\d+)개 있어요$/, (_, k, n) => `🛡 Please check before sending — ${n} item(s) look like ${k.replace(TYPES_RE, m => TYPES[m])}`],
+    [/^울타리를 (.+)\(으\)로 바꿨어요$/, (_, l) => `Fence set to ${SEC[l] || l}`],
+    [/^⚠️ 보내기 전에 확인해 주세요 — (.+)처럼 보이는 게 (\d+)개 있어요$/, (_, k, n) => `⚠️ Please check before sending — ${n} item(s) look like ${k.replace(TYPES_RE, m => TYPES[m])}`],
     // 질문함
     [/^(🔧 )?(.+) 실행해도 될까요\?$/, '$1May I run $2?'],
     [/^다른 작물에 질문 (\d+)개가 있어요\.$/, 'Other crops have $1 question(s).'],
-    [/^🐔 다른 작물 질문 (\d+)개 — 열기$/, '🐔 $1 question(s) from other crops — open'],
+    [/^(?:🐔 질문 ([0-9]+)개)?(?: · )?(?:🔔 새 알림 ([0-9]+)개)? — 열기$/, (_, q, n) => [q && `🐔 ${q} question(s)`, n && `🔔 ${n} new alert(s)`].filter(Boolean).join(' · ') + ' — open'],
+    [/^보내지 못해서 질문을 입력창에 되돌려 놨어요 — (.+)$/, (_, w) => "Couldn't send, so your question is back in the input box — " + w.replace('고쳐서 다시 보내 주세요', 'edit it and send again').replace(/^훅이 질문을 막았어요/, 'A hook blocked it').replace(/^자라다가 멈췄어요/, 'Stopped while growing').replace(/^벌레가 생겼어요/, 'Got a bug')],
     [/^🐔 (?:(\d+)번 )?\[(.+)\] 질문함에 물어볼 게 생겼어요$/, (_, n, t) => `🐔 ${n ? '#' + n + ' ' : ''}[${t}] has a question in the inbox`],
     [/^\((\d+)\) 세션 텃밭$/, '($1) Session Farm'],
     // 알림
@@ -226,7 +238,7 @@
   ];
 
   // 사용자 글(세션 제목·질문·답·코드·폴더 이름)이 들어가는 곳 — RULES는 여기서 안 쓴다
-  const USER = '.bubble, .answer, .d-title, .row .t, .row .p, .ct-t, .sign .name, .icard-title, .perm-summary, .perm-code, .tool-line, .notes, .turn .q, pre, code, .secret-list, textarea, input, select#newCwd, .files';
+  const USER = '.bubble, .answer, .d-title, .row .t, .row .p, .news-item .nt, .ct-t, .sign .name, .icard-title, .perm-summary, .perm-code, .tool-line, .notes, .turn .q, pre, code, .secret-list, textarea, input, select#newCwd, .files';
 
   function tr(s, user) {
     if (!s || !/[가-힣]/.test(s)) return s;
@@ -273,13 +285,13 @@
       <div class="help-card"><h4>💧 Keep asking</h4>
         <p>Click a crop, type in the box at the bottom and press <b>💧 Water</b>. <b>Enter</b> to send, <b>Shift+Enter</b> for a new line.</p>
         <p>Pick a 🧠 model per crop. Light requests, light model!</p></div>
-      <div class="help-card"><h4>🛡 4 permission modes</h4>
+      <div class="help-card"><h4>🚦 4 permission modes</h4>
         <p><b>Ask each time</b> asks before every edit or command<br><b>Auto-edit</b> edits files directly, asks only before commands<br><b>Plan only</b> changes nothing, just plans<br><b>Allow all</b> does everything without asking (careful!)</p></div>
       <div class="help-card"><h4>🐔 Farmer Inbox</h4>
         <p>When the AI asks "May I do this?", a card piles up in the inbox on the right. Click <b>Allow / Deny</b>.</p>
         <p>Until you answer, that crop keeps waiting.</p></div>
-      <div class="help-card"><h4>🛡 Fence (security level)</h4>
-        <p>Before sending, secrets and personal data are checked on this PC. Choose <b>Light / Basic / Tight</b> from the 🛡 chip at the top.</p>
+      <div class="help-card"><h4>Fence (security level)</h4>
+        <p>Before sending, secrets and personal data are checked on this PC. Click the <b>fence sign</b> in the sky strip above the farm (or the badge in 🌱 New planting) to choose <b>Light / Basic / Tight</b>. It applies to all crops.</p>
         <p>Names and emails can be sent as name tags like <b>[Name1]</b>, and are shown as the originals on screen.</p></div>
       <div class="help-card"><h4>💡 Good to know</h4>
         <p>· Make the window half-width for <b>work mode</b> (answer + input first)<br>· <b>🧺 Harvest</b> finished sessions into the barn<br>· Sessions open in a terminal show 💻 and are locked here<br>· Uses the AI account you are logged in with</p></div>`,

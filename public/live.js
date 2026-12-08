@@ -1,6 +1,6 @@
 // 텃밭에서 직접 키우기: 실시간 답 · 입력창 · 농부 질문함 · 권한 · 새로 심기 · 모델
 // © 2026 김가남 (Ganam Kim) · MIT License
-const MODE_LABEL = { default: '🛡 하나하나', acceptEdits: '✏️ 수정 자동', plan: '📋 계획만', bypassPermissions: '⚡ 전부 허용' };
+const MODE_LABEL = { default: '✋ 하나하나', acceptEdits: '✏️ 수정 자동', plan: '📋 계획만', bypassPermissions: '⚡ 전부 허용' };
 let composeMode = store.get('composeMode', 'default');
 const runs = new Map();     // key -> 서버 run 상태(스냅샷 + 이벤트로 유지)
 
@@ -54,7 +54,6 @@ function serverBack() {
   $('#lostBar').classList.add('hidden');
   $('#lostBar').dataset.state = '';
   connectEvents();
-  toast('🔌 다시 연결됐어요');
 }
 
 function onEvent(ev) {
@@ -82,7 +81,7 @@ function onEvent(ev) {
       case 'perm':
         if (run) {
           run.pending.push(ev.perm); chime(true);
-          if (runOf(selectedId) !== run) toast(`🐔 ${cropNo(run) ? cropNo(run) + '번 ' : ''}[${titleOfRun(run)}] 질문함에 물어볼 게 생겼어요`);
+          if (runOf(selectedId) !== run) addNews('waiting', { id: run.sessionId || run.key, title: titleOfRun(run) });
           const p = ev.perm, what = p.kind === 'ask' ? '❓ 질문이 있어요' : p.kind === 'plan' ? '📋 계획을 확인해 주세요' : `🔧 ${p.tool} 실행해도 될까요?`;
           desk(`🐔 ${what} · ${titleOfRun(run)}`, p.kind === 'perm' ? p.summary : (p.questions?.[0]?.question || '농부 질문함에서 답해 주세요'), { tag: 'ask-' + (run.sessionId || run.key), id: run.sessionId || run.key });
         }
@@ -92,18 +91,18 @@ function onEvent(ev) {
       case 'model': if (run) run.model = ev.model; break;
       case 'done':
         if (run) { run.busy = false; run.lastErrors = ev.ok ? null : { subtype: ev.subtype, errors: ev.errors }; }
-        if (!ev.ok) restorePrompt(run);
         if (!ev.ok) {
           const first = String(ev.errors?.[0] || ev.subtype || '').split('\n').filter(Boolean).slice(0, 2).join(' · ');
-          toast(`${ev.subtype === 'blocked_by_hook' ? '🚫 훅이 질문을 막았어요' : '⚠️ 자라다가 멈췄어요'}: ${first.slice(0, 160)} — 작물을 누르면 자세히 보여요`, 8000);
+          const why = `${ev.subtype === 'blocked_by_hook' ? '훅이 질문을 막았어요' : '자라다가 멈췄어요'}: ${first.slice(0, 160)}`;
+          restorePrompt(run, why);
+          if (run) addNews(ev.subtype === 'blocked_by_hook' ? 'blocked' : 'stopped', { id: run.sessionId || run.key, title: titleOfRun(run) });
           chime(true);
         }
         poll(); break;
-      case 'error': toast('⚠️ ' + ev.message, 6000); break;
       case 'closed':
         runs.delete(ev.run); if (run) runs.delete(run.key);
-        if (ev.reason?.crashed && run?.busy) restorePrompt(run);
-        if (ev.reason?.crashed) { toast(`🐛 세션에 벌레가 생겼어요: ${String(ev.reason.message || '').slice(0, 140)} — 작물을 누르면 이유가 보여요`, 8000); chime(true); }
+        if (ev.reason?.crashed && run?.busy) restorePrompt(run, '벌레가 생겼어요: ' + String(ev.reason.message || '').slice(0, 140));
+        if (ev.reason?.crashed) { if (run) addNews('crashed', { id: run.sessionId || run.key, title: titleOfRun(run) }); chime(true); }
         poll(); break;
     }
   }
@@ -155,7 +154,7 @@ function renderComposer() {
   $('#sendBtn').disabled = !!run?.busy || !!away;
 }
 
-// ---------- 🛡 울타리: 보내기 전 검사 ----------
+// ---------- 울타리: 보내기 전 검사 ----------
 // 걸리면 경고 칸에 [이름표로 바꿔 보내기] [그대로 보내기] [고치기]. 원문은 앞뒤 몇 글자만 보여준다
 async function secretGate(boxSel, inputSel, onSend) {
   const box = $(boxSel), input = $(inputSel);
@@ -164,7 +163,7 @@ async function secretGate(boxSel, inputSel, onSend) {
   const found = r.ok && Array.isArray(r.found) ? r.found : [];
   if (!found.length) { box.classList.add('hidden'); return onSend(text, false); }
   const kinds = [...new Set(found.map(f => f.type))];
-  box.innerHTML = `<div class="secret-title">🛡 보내기 전에 확인해 주세요 — ${esc(kinds.join(', '))}처럼 보이는 게 ${found.length}개 있어요</div>
+  box.innerHTML = `<div class="secret-title">⚠️ 보내기 전에 확인해 주세요 — ${esc(kinds.join(', '))}처럼 보이는 게 ${found.length}개 있어요</div>
     <ul class="secret-list">${found.map(f => `<li><b>${esc(f.type)}</b> <code>${esc(f.preview)}</code></li>`).join('')}</ul>
     <div class="secret-sub">이름표로 바꿔 보내면 이름·메일 등은 <code>[이름1]</code> 같은 이름표로 나가고, 답에서는 텃밭 화면에 원래 값으로 보여요 (짝은 이 PC에만 저장). 비밀키는 <code>[가림]</code>으로 지워져요.</div>
     <div class="actions">
@@ -176,23 +175,23 @@ async function secretGate(boxSel, inputSel, onSend) {
   box.onclick = e => {
     const b = e.target.closest('[data-secret]'); if (!b) return;
     box.classList.add('hidden');
-    if (b.dataset.secret === 'mask') api('/api/pseudonymize', { text, lang: window.FarmLang?.lang }).then(p => { if (p.ok && p.text) onSend(p.text, true); else toast('⚠️ 바꿔 보내지 못했어요. 직접 고쳐 주세요', 6000); });
+    if (b.dataset.secret === 'mask') api('/api/pseudonymize', { text, lang: window.FarmLang?.lang }).then(p => { if (p.ok && p.text) onSend(p.text, true); else fieldNote(inputSel === '#prompt' ? '#composerNote' : '#newNote', '이름표로 바꾸지 못했어요. 직접 고쳐 주세요', inputSel); });
     else if (b.dataset.secret === 'raw') onSend(text, true);
     else { input.focus(); const f = found[0]; input.setSelectionRange?.(f.start, f.end); }
   };
 }
 // 보낸 질문이 막히거나 실패하면 입력창에 되돌려 놓는다 (질문이 공중분해되지 않게)
-function restorePrompt(run) {
+function restorePrompt(run, why) {
   const text = run?.prompt;
   if (!text) return;
   const mine = runOf(selectedId) === run || selectedId === run.sessionId || selectedId === run.key;
   const input = $('#prompt');
   if (mine && !input.value.trim()) {
     input.value = text;
-    toast('↩ 막힌 질문을 입력창에 되돌려 놨어요. 고쳐서 다시 보내 주세요', 6000);
+    fieldNote('#composerNote', `보내지 못해서 질문을 입력창에 되돌려 놨어요 — ${why || '고쳐서 다시 보내 주세요'}`, '#prompt');
   }
 }
-for (const [inp, box] of [['#prompt', '#secretWarn'], ['#newPrompt', '#newSecretWarn']]) $(inp).addEventListener('input', () => $(box).classList.add('hidden'));
+for (const [inp, box, note] of [['#prompt', '#secretWarn', '#composerNote'], ['#newPrompt', '#newSecretWarn', '#newNote']]) $(inp).addEventListener('input', () => { $(box).classList.add('hidden'); fieldNote(note, '', inp); });
 
 // 검사하는 동안 Enter를 또 눌러도 두 번 보내지지 않게
 let gating = false;
@@ -203,14 +202,15 @@ async function doSend(text, secretOk) {
   const s = data.sessions.find(x => x.id === selectedId), run = runOf(selectedId);
   const id = run?.sessionId || s?.id;
   const r = await api('/api/send', { id, prompt: text, mode: run ? run.mode : composeMode, model: $('#modelSel').value, secretOk });
-  if (r.status === 422) { toast('🛡 비밀키나 개인정보처럼 보이는 게 있어요. 확인해 주세요'); return; }
-  if (r.status === 409) { toast('💻 ' + (r.message || '다른 곳에 열려 있는 세션이에요')); poll(); return; }
-  if (!r.ok) { toast(failText(r, '보내기 실패'), 8000); return; }
+  if (r.status === 422) { fieldNote('#composerNote', '비밀키나 개인정보처럼 보이는 게 있어요. 확인해 주세요', '#prompt'); return; }
+  if (r.status === 409) { fieldNote('#composerNote', r.message || '다른 곳에 열려 있는 세션이에요', '#prompt'); poll(); return; }
+  if (!r.ok) { fieldNote('#composerNote', failText(r, '보내지 못했어요'), '#prompt'); return; }
+  fieldNote('#composerNote', '', '#prompt');
   $('#prompt').value = '';
 }
 
 // 서버 오류 → 화면 문구
-const failText = (r, fallback) => `${r.policy ? '⛔' : '⚠️'} ${r.error || fallback}${r.original ? ` — 원문: ${r.original}` : ''}`;
+const failText = (r, fallback) => `${r.error || fallback}${r.original ? ` — 원문: ${r.original}` : ''}`;
 
 // 세션별 '전부 허용' 정책 (프로젝트 .claude/settings*.json 포함). 없으면 전역(config.bypass)
 const policyCache = new Map();
@@ -224,13 +224,12 @@ function bypassPolicyFor(id) {
 async function pickMode(mode) {
   const run = runOf(selectedId);
   if (mode === 'bypassPermissions' && bypassPolicyFor(run?.sessionId || selectedId)?.blocked) {
-    toast(`⛔ 정책상 '전부 허용'은 못 써요 — ${bypassPolicyFor(run?.sessionId || selectedId).source}`, 6000); return;
+    return; // 버튼이 이미 흐리고, 마우스를 올리면 이유가 보임
   }
   if (run) {
     const r = await api('/api/mode', { run: run.key, mode });
-    if (!r.ok) { toast(failText(r, '권한을 못 바꿨어요'), 8000); return; }
+    if (!r.ok) { fieldNote('#composerNote', failText(r, '권한을 못 바꿨어요')); return; }
   } else { composeMode = mode; store.set('composeMode', mode); renderComposer(); }
-  toast(`권한: ${MODE_LABEL[mode]}${mode === 'bypassPermissions' ? ' — 묻지 않고 진행해요' : ''}`);
 }
 
 // ---------- 🐔 농부 질문함 ----------
@@ -324,9 +323,10 @@ function renderInbox() {
   } else if (empty) empty.remove();
   // 작업 모드: 다른 작물의 질문이 있으면 띠로 알림
   const bar = $('#inboxBar');
-  bar.textContent = `🐔 다른 작물 질문 ${rest.length}개 — 열기`;
-  bar.classList.toggle('hidden', !compact || !rest.length);
-  if (!rest.length && document.body.classList.contains('drawer-open') && compact) closeDrawer();
+  const unread = typeof news !== 'undefined' ? news.filter(n => !n.read).length : 0;
+  bar.textContent = [rest.length && `🐔 질문 ${rest.length}개`, unread && `🔔 새 알림 ${unread}개`].filter(Boolean).join(' · ') + ' — 열기';
+  bar.classList.toggle('hidden', !compact || (!rest.length && !unread));
+  if (!rest.length && !unread && document.body.classList.contains('drawer-open') && compact) closeDrawer();
 }
 function openDrawer() { document.body.classList.add('drawer-open'); $('#drawerBackdrop').classList.remove('hidden'); }
 function closeDrawer() { document.body.classList.remove('drawer-open'); $('#drawerBackdrop').classList.add('hidden'); }
@@ -348,12 +348,17 @@ async function answerCard(card, kind) {
       if (other) picked.push(other);
       if (picked.length) body.answers[q.question] = picked.join(', ');
     });
-    if (!Object.keys(body.answers).length) { toast('선택지를 골라 주세요'); return; }
+    if (!Object.keys(body.answers).length) { cardNote(card, '선택지를 골라 주세요'); return; }
   }
   card.classList.add('sending');
   card.querySelectorAll('button').forEach(b => (b.disabled = true));
   const r = await api('/api/answer', body);
-  if (!r.ok) { card.classList.remove('sending'); card.querySelectorAll('button').forEach(b => (b.disabled = false)); toast('⚠️ 이미 끝난 질문이에요'); }
+  if (!r.ok) { card.classList.remove('sending'); card.querySelectorAll('button').forEach(b => (b.disabled = false)); cardNote(card, '이미 끝난 질문이에요'); }
+}
+function cardNote(card, msg) {
+  let el = card.querySelector('.field-note');
+  if (!el) { el = document.createElement('div'); el.className = 'field-note'; card.appendChild(el); }
+  el.textContent = msg;
 }
 // 작물을 고르면 그 작물의 질문 카드를 보여 준다
 function focusInboxFor(id) {
@@ -379,29 +384,30 @@ function openNew() {
   sel.innerHTML = list.map(p => `<option ${p === cur ? 'selected' : ''}>${esc(p)}</option>`).join('');
   $('#newMode').value = composeMode;
   $('#newModel').value = 'default';
+  fieldNote('#newNote', '', '#newPrompt'); fieldNote('#cwdNote', '');
   $('#newModal').classList.remove('hidden');
   $('#newPrompt').focus();
 }
 function startNew() {
-  if (!$('#newPrompt').value.trim()) { toast('첫 부탁을 적어 주세요'); return; }
+  if (!$('#newPrompt').value.trim()) { fieldNote('#newNote', '첫 부탁을 적어 주세요', '#newPrompt'); $('#newPrompt').focus(); return; }
   gated(() => secretGate('#newSecretWarn', '#newPrompt', doStartNew));
 }
 async function doStartNew(prompt, secretOk) {
   const r = await api('/api/send', { cwd: $('#newCwd').value, prompt, mode: $('#newMode').value, model: $('#newModel').value, secretOk });
-  if (r.status === 422) { toast('🛡 비밀키나 개인정보처럼 보이는 게 있어요. 확인해 주세요'); return; }
-  if (!r.ok) { toast(failText(r, '심지 못했어요'), 8000); return; }
+  if (r.status === 422) { fieldNote('#newNote', '비밀키나 개인정보처럼 보이는 게 있어요. 확인해 주세요', '#newPrompt'); return; }
+  if (!r.ok) { fieldNote('#newNote', failText(r, '심지 못했어요'), '#newPrompt'); return; }
   $('#newModal').classList.add('hidden');
   $('#newPrompt').value = '';
   select(r.key);
-  toast('🌱 새 작물을 심었어요');
 }
 $('#pickDir').addEventListener('click', async () => {
   const btn = $('#pickDir'), sel = $('#newCwd');
   btn.disabled = true; btn.textContent = '📂 고르는 중…';
   try {
     const j = await (await fetch('/api/pick-folder', { method: 'POST', body: JSON.stringify({ start: sel.value }) })).json();
-    if (j.busy) toast('📂 폴더 선택 창이 이미 열려 있어요 (다른 창 뒤에 있을 수 있어요)');
-    else if (j.error) toast('📂 ' + j.error, 6000);
+    fieldNote('#cwdNote', '');
+    if (j.busy) { /* 이미 열려 있으면 그냥 둔다 */ }
+    else if (j.error) fieldNote('#cwdNote', j.error);
     else if (j.path) {
       const picked = [j.path, ...store.get('pickedCwds', []).filter(p => p.toLowerCase() !== j.path.toLowerCase())].slice(0, 10);
       store.set('pickedCwds', picked);
@@ -409,7 +415,7 @@ $('#pickDir').addEventListener('click', async () => {
       if (!opt) { opt = new Option(j.path, j.path); sel.insertBefore(opt, sel.firstChild); }
       sel.value = opt.value;
     }
-  } catch { toast('📂 폴더 선택 창을 띄우지 못했어요'); }
+  } catch { fieldNote('#cwdNote', '폴더 선택 창을 띄우지 못했어요'); }
   finally { btn.disabled = false; btn.textContent = '📂 다른 폴더…'; $('#newPrompt').focus(); }
 });
 
@@ -477,12 +483,10 @@ $('#modelSel').addEventListener('change', async e => {
   const name = modelLabel(modelList.find(m => m.value === value) || { value, resolved: value, name: prettyModel(value) }).split(' — ')[0];
   if (run && !run.busy) {
     const r = await api('/api/model', { run: run.key, model: value });
-    if (!r.ok) { toast(failText(r, '모델을 못 바꿨어요'), 8000); renderComposer(); return; }
-    toast(`🧠 이 작물은 이제 ${name}로 키워요`);
+    if (!r.ok) { fieldNote('#composerNote', failText(r, '모델을 못 바꿨어요')); renderComposer(); return; }
   } else {
     const id = run?.sessionId || selectedId;
     if (id) { modelChoice[id] = value; store.set('modelChoice', modelChoice); }
-    toast(`🧠 다음 질문부터 ${name}로 키워요`);
   }
 });
 async function loadModels() {
@@ -491,14 +495,35 @@ async function loadModels() {
   renderComposer();
 }
 
-// ---------- 🛡 울타리 설정 ----------
+// ---------- 울타리 설정 ----------
 const SEC_LABEL = { light: '🌱 간편', basic: '🌿 표준', tight: '🌳 엄격' };
 let secInfo = null;
+// 울타리 팻말 말풍선: 이 단계가 무엇을 검사하는지 (줄바꿈은 CSS pre-line으로 보임)
+const SEC_TIP = {
+  light: '🌱 간편 — 보내기 전에 비밀키(API 키·토큰·비밀번호)만 검사해요.\n걸려도 경고만 하고, 그대로 보낼 수 있어요.',
+  basic: '🌿 표준 — 비밀키 + 개인정보(메일·전화·주민번호·카드·계좌)와 사람 이름을 검사해요.\n걸리면 [이름1] 같은 이름표로 바꿔 보내기를 권해요.',
+  tight: '🌳 엄격 — 표준 검사에 외부 스캐너까지 더해요.\n개인정보가 있으면 그대로 못 보내고, 로그에 질문을 안 남겨요.',
+};
+for (const k in SEC_TIP) SEC_TIP[k] += '\n\n모든 작물에 똑같이 적용 · 검사는 이 PC 안에서만 · 누르면 단계 바꾸기';
+const SEC_TIP_EN = {
+  light: '🌱 Light — checks only secrets (API keys, tokens, passwords) before sending.\nWarns only; you can still send as is.',
+  basic: '🌿 Basic — checks secrets + personal data (email, phone, ID, card, account) and names.\nSuggests sending with name tags like [Name1].',
+  tight: '🌳 Tight — Basic checks plus an external scanner.\nBlocks sending personal data as is, and never logs questions.',
+};
+for (const k in SEC_TIP_EN) SEC_TIP_EN[k] += '\n\nApplies to all crops · checked only on this PC · click to change';
 async function loadSecurity() {
   try { secInfo = await (await fetch('/api/security', { cache: 'no-store' })).json(); } catch { return; }
-  const chip = $('#secChip');
-  chip.textContent = '🛡 ' + SEC_LABEL[secInfo.level].split(' ')[1];
-  chip.className = 'chip sec ' + secInfo.level;
+  // 울타리 배지 (입력창 오른쪽 · 새로 심기 창) — 모든 작물 공통 설정
+  for (const b of document.querySelectorAll('.sec-badge')) { b.textContent = '울타리 · ' + SEC_LABEL[secInfo.level].split(' ')[1]; b.className = 'sec-badge ' + secInfo.level; }
+  // 하늘 띠 울타리 그림 + 팻말
+  const lv = secInfo.level, sign = $('#fenceSign');
+  if (sign) {
+    sign.textContent = '보안 · ' + SEC_LABEL[lv].split(' ')[1]; sign.className = 'fence-sign ' + lv;
+    // 마우스를 올리면 이 단계가 무엇을 하는지 말풍선으로 (화면 글은 i18n이 바꾸지만 data-tip은 여기서 직접 고른다)
+    const en = window.FarmLang?.lang === 'en';
+    sign.dataset.tip = (en ? SEC_TIP_EN : SEC_TIP)[lv];
+  }
+  window.FarmSeason?.setFence(lv);
 }
 function syncSecForm() {
   const lv = document.querySelector('input[name="secLevel"]:checked')?.value;
@@ -506,8 +531,8 @@ function syncSecForm() {
   $('#logPrompts').disabled = lv === 'tight';
   if (lv === 'tight') $('#logPrompts').checked = false;
 }
-$('#secChip').addEventListener('click', () => {
-  if (!secInfo) return;
+document.addEventListener('click', e => {
+  if (!e.target.closest('.sec-badge, #fenceSign') || !secInfo) return;
   document.querySelector(`input[name="secLevel"][value="${secInfo.level}"]`).checked = true;
   $('#logPrompts').checked = !!secInfo.logPrompts;
   $('#scannerPath').value = secInfo.scannerPath || '';
@@ -518,10 +543,10 @@ document.querySelectorAll('input[name="secLevel"]').forEach(r => r.addEventListe
 $('#secSave').addEventListener('click', async () => {
   const level = document.querySelector('input[name="secLevel"]:checked')?.value;
   const r = await api('/api/security', { level, logPrompts: $('#logPrompts').checked, scannerPath: $('#scannerPath').value });
-  if (!r.ok) { toast('⚠️ ' + (r.error || '저장하지 못했어요'), 6000); return; }
+  if (!r.ok) { fieldNote('#secNote', r.error || '저장하지 못했어요'); return; }
+  fieldNote('#secNote', '');
   $('#secModal').classList.add('hidden');
   await loadSecurity();
-  toast(`🛡 울타리를 ${SEC_LABEL[level]}(으)로 바꿨어요`);
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#secModal').classList.add('hidden'); });
 

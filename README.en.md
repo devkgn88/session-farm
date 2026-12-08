@@ -8,7 +8,7 @@
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)
 ![Claude](https://img.shields.io/badge/for-Claude%20Code-D97757)
-![License](https://img.shields.io/badge/license-MIT-8BC34A)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 [**⬇️ Download**](../../releases/latest) · [Getting started](#-install--3-steps) · [한국어](README.md)
 
@@ -27,7 +27,7 @@
 | 🌾 **One bed = one project folder** | Sessions started in the same folder grow side by side |
 | 🍅 **One crop = one session** | The crop's look tells you its state at a glance |
 | 💧 **Keep asking right there** | Ask, approve permissions, and plant new sessions — all in the app |
-| 🛡 **Fence (security levels)** | Checks for secrets and personal data on your PC before sending |
+| **Fence (security levels)** | Checks for secrets and personal data on your PC before sending |
 
 ## 🌱 Crop states
 
@@ -60,7 +60,7 @@ Each crop looks different from the sprout stage, so you can tell projects apart 
 > All you need is **a Claude account with Claude Code access**. If this PC is already logged in to Claude Code, it just works.
 
 <details>
-<summary>🛡 A blue "Windows protected your PC" screen appears</summary>
+<summary>⚠️ A blue "Windows protected your PC" screen appears</summary>
 <br>
 
 This free personal app isn't code-signed. Click **More info → Run anyway**.
@@ -77,7 +77,9 @@ Install [Node.js](https://nodejs.org) LTS first, unzip the zip from Releases and
 <summary>🔄 How do I update?</summary>
 <br>
 
-Just run a newer installer. Your settings and history stay as they are.
+Just run a newer installer. Your settings and history stay as they are. Do it when no crop is growing (the installer briefly stops the farm server).
+
+🔔 To hear about new versions, turn on **Watch → Custom → Releases** at the top right of this repository. The app itself never checks the internet for updates.
 </details>
 
 ## 🧭 More
@@ -93,7 +95,7 @@ Make the window half-width and it switches to answer + input first. Permission q
 </details>
 
 <details>
-<summary><b>🛡 Fence — 3 security levels</b></summary>
+<summary><b>Fence — 3 security levels</b></summary>
 <br>
 
 | Level | Checks | When something is found |
@@ -103,13 +105,15 @@ Make the window half-width and it switches to answer + input first. Permission q
 | 🌳 Tight | + external scanner (gitleaks, etc.) | Blocks sending as is |
 
 All checks run **on your PC only**. Even when sent as name tags, you still see the original names on screen.
+
+The fence in the sky strip above the farm changes shape with the level (Light = low posts · Basic = wooden fence · Tight = tall fence + padlock). Click the **Security · Basic** sign on the fence to change it; hover for a description. It applies to all crops.
 </details>
 
 <details>
 <summary><b>And also</b></summary>
 <br>
 
-- 🌐 **Korean / English** switch (🌐 button in the header)
+- 🌐 **Korean / English** switch (⚙️ Settings at the top right)
 - 🧑‍🌾 The **farmer** reacts to your farm — click to chat
 - ☀️ The sky changes with time of day, seasons and holidays
 - 🧺 **Harvest** finished sessions into the barn

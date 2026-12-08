@@ -107,9 +107,9 @@
   }, 1500);
 
   // 숨기기/보이기
-  const toggle = document.getElementById('farmerToggle');
-  const apply = () => { const on = store.get('farmer', true); cv.classList.toggle('hidden', !on); if (!on) bubble.classList.add('hidden'); if (toggle) toggle.title = on ? '농부 숨기기' : '농부 보이기'; };
-  toggle?.addEventListener('click', () => { store.set('farmer', !store.get('farmer', true)); apply(); if (store.get('farmer', true)) say('다시 왔어요! 🧑‍🌾', 2000); });
+  const apply = () => { const on = store.get('farmer', true); cv.classList.toggle('hidden', !on); if (!on) bubble.classList.add('hidden'); };
+  // ⚙️ 설정 → 농부 보이기/숨기기
+  window.farmerShow = on => { store.set('farmer', on); apply(); if (on) say('다시 왔어요! 🧑‍🌾', 2000); };
   apply();
 
   (function loop(t) { if (!document.hidden) draw(t); requestAnimationFrame(loop); })(0);

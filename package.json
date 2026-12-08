@@ -1,6 +1,6 @@
 {
   "name": "session-farm",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "AI 코딩 세션을 픽셀 텃밭으로 보고 이어서 일을 시키는 내 PC 전용 앱 (Session Farm)",
   "author": "김가남 (Ganam Kim)",
   "license": "MIT",

@@ -129,10 +129,21 @@
       if (ph < 10) for (let a = 0; a < 10; a++) px(cx + Math.round(Math.cos(a * Math.PI / 5) * r), cy + Math.round(Math.sin(a * Math.PI / 5) * r), col);
     }
     if (h?.key === 'halloween') for (let i = 0; i < 3; i++) { const x = ((tick + i * 23) % (W + 10)) - 5, y = 4 + i * 4 + ((tick + i) % 4 < 2 ? 0 : 1), up = (tick + i * 2) % 4 < 2; px(x, y, [90, 60, 120]); px(x - 1, y + (up ? -1 : 1), [90, 60, 120]); px(x + 1, y + (up ? -1 : 1), [90, 60, 120]); }
-    // 땅 (울타리)
+    // 땅 + 울타리 (보안 단계에 따라 모양이 다름 — 모든 작물에 똑같이 적용)
     rect(0, ground, W - 1, H - 1, [140, 190, 80]);
-    for (let x = 1; x < W; x += 6) { rect(x, ground - 3, x, ground, [180, 140, 90]); }
-    rect(0, ground - 2, W - 1, ground - 2, [200, 160, 110]);
+    if (fenceLevel === 'light') for (let x = 2; x < W; x += 11) { rect(x, ground - 2, x, ground, FW.post); px(x, ground - 2, FW.tip); }
+    else if (fenceLevel === 'tight') {
+      for (let x = 0; x < W; x++) { const top = ground - (x % 2 ? 6 : 7); rect(x, top, x, ground, x % 2 ? FW.dark : FW.mid); px(x, top, FW.tip); }
+      rect(0, ground - 2, W - 1, ground - 2, FW.rail); rect(0, ground - 5, W - 1, ground - 5, FW.rail);
+      // 문 + 자물쇠 (농부 오른쪽)
+      const gx = Math.round(W * 0.3);
+      for (let x = gx - 4; x <= gx + 4; x++) for (let y = ground - 7; y <= ground; y++) px(x, y, x === gx - 4 || x === gx + 4 ? FW.postDk : y === ground - 7 || y === ground || x === gx ? FW.dark : FW.rail);
+      rect(gx - 1, ground - 4, gx + 1, ground - 2, FW.gold); px(gx, ground - 3, [120, 80, 20]);
+      px(gx - 1, ground - 5, FW.steel); px(gx + 1, ground - 5, FW.steel); px(gx, ground - 6, FW.steel);
+    } else {
+      for (let x = 1; x < W; x += 6) { rect(x, ground - 4, x, ground, FW.post); px(x, ground - 4, FW.tip); }
+      rect(0, ground - 1, W - 1, ground - 1, FW.rail); rect(0, ground - 3, W - 1, ground - 3, FW.rail);
+    }
     // 기념일 소품 (울타리 오른쪽 구석)
     const cx0 = Math.round(W * 0.66);
     if (h?.key === 'xmas') for (let j = 0; j < 7; j++) rect(cx0 - Math.floor(j / 2), ground - 8 + j, cx0 + Math.floor(j / 2), ground - 8 + j, [40, 130, 60]);
@@ -145,6 +156,16 @@
     g.putImageData(img, 0, 0);
     c.title = h ? `${h.emoji} 오늘은 ${h.name}!` : `${SEASON_LABEL[se]} · ${PERIOD_LABEL[period()]}`;
   }
+  // ---------- 울타리 (보안 단계가 하늘 띠 울타리 모양으로) ----------
+  // 간편 = 낮고 듬성듬성한 말뚝 · 표준 = 가로대 두 줄 나무 울타리 · 엄격 = 높고 촘촘한 판자 + 문에 자물쇠
+  let fenceLevel = 'basic';
+  const FW = { post: [176, 132, 84], postDk: [128, 90, 54], rail: [206, 164, 110], mid: [160, 112, 66], dark: [120, 82, 48], tip: [196, 150, 98], gold: [235, 190, 60], steel: [190, 195, 205] };
+  function setFence(level) {
+    if (!['light', 'basic', 'tight'].includes(level)) return;
+    fenceLevel = level;
+    drawSky();
+  }
+
   // 밭 위로 날리는 것들: 봄 꽃잎 · 가을 낙엽 · 겨울 눈 (여름은 가끔 반딧불이, 밤에만)
   function drawWeather() {
     const c = document.getElementById('weatherCanvas');
@@ -170,5 +191,5 @@
 
   renderBoard();
   setInterval(renderBoard, 60 * 1000);
-  window.FarmSeason = { now, period, season, holiday, greeting, chatter, boardText, upcoming };
+  window.FarmSeason = { now, period, season, holiday, greeting, chatter, boardText, upcoming, setFence };
 })();

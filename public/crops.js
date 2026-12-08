@@ -154,6 +154,14 @@ function drawCrop(c, state, kind, t) {
     for (const [x, y] of [[4, 22], [5, 23], [6, 22], [9, 22], [10, 23], [11, 22], [13, 23], [14, 22], [15, 23]]) px(x, y, '#6E4E30');
   } else px(3, 22, '#9C7650', 14, 2);
   if (state === 'fresh') for (const [x, y] of [[2, 3], [17, 5], [16, 14]]) if ((Math.floor(t / 250) + x) % 2) { px(x, y, '#FFF59D'); px(x - 1, y, '#FFF59D'); px(x + 1, y, '#FFF59D'); px(x, y - 1, '#FFF59D'); px(x, y + 1, '#FFF59D'); }
+  if (state === 'grow') { // 💧 물뿌리개로 물 주는 중 (AI가 일하는 중)
+    const can = '#7FB3D5', dk = '#4F86B0', hi = '#CFE8F7', wt = '#5BB8F5';
+    px(14, 1, dk, 5, 1); px(14, 2, can, 5, 4); px(15, 2, hi, 1, 2);          // 통
+    px(19, 2, dk); px(19, 3, dk); px(19, 4, dk); px(18, 1, dk);              // 손잡이
+    px(13, 3, can); px(12, 4, can, 2, 1); px(11, 5, can, 2, 1); px(10, 5, dk, 1, 2); // 주둥이
+    const f = Math.floor(t / 150);
+    for (let k = 0; k < 3; k++) { const y = 7 + ((f + k * 2) % 6); px(9 + (k % 2), y, wt); if ((f + k) % 3 === 0) px(8 + (k % 2) * 3, y + 1, wt); }
+  }
   if (state === 'bug') { // 큼직한 벌레 + 빨간 느낌표
     const bx = 11 + (Math.floor(t / 400) % 2);
     px(bx, 18, '#5D4037', 5, 3); px(bx + 1, 18, '#8D6E63'); px(bx + 3, 19, '#8D6E63'); px(bx - 1, 19, '#212121', 1, 2); px(bx - 1, 19, '#FFFFFF');

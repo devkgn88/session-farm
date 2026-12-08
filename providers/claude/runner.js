@@ -243,7 +243,7 @@ function failureReason(run, { kind, message, crashed }) {
     stderrTail: run.stderr.slice(-12),
     mode: run.mode,
     lastAction: run.lastAction || null,
-    prompt: security.logPrompts() ? String(run.prompt || '').slice(0, 300) : '', // 🛡 질문 내용은 설정에서 허락했을 때만 파일에 남긴다
+    prompt: security.logPrompts() ? String(run.prompt || '').slice(0, 300) : '', // 질문 내용은 설정에서 허락했을 때만 파일에 남긴다
     endedAt: Date.now(),
     sessionId: run.sessionId, cwd: run.cwd,
     logFile: path.relative(APP_DIR, logFileOf(run)).replace(/\\/g, '/'),
