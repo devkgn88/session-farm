@@ -22,7 +22,7 @@
 
 ## ✨ What it does
 
-| | |
+| Feature | What it means |
 |---|---|
 | 🌾 **One bed = one project folder** | Sessions started in the same folder grow side by side |
 | 🍅 **One crop = one session** | The crop's look tells you its state at a glance |
