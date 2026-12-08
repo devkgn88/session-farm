@@ -12,7 +12,7 @@
 
 [**⬇️ Download**](../../releases/latest) · [Getting started](#-install--3-steps) · [한국어](README.md)
 
-<img src="docs/farm.en.png" alt="Session Farm" width="900">
+<img src="docs/farm.en.png?v=0.1.2" alt="Session Farm" width="900">
 
 <sub>Not an official Anthropic product · a personal app that runs with your own Claude account</sub>
 
@@ -90,7 +90,7 @@ Just run a newer installer. Your settings and history stay as they are. Do it wh
 
 Make the window half-width and it switches to answer + input first. Permission questions for the current crop appear right above the input.
 
-<img src="docs/work-mode.en.png" alt="Work mode" width="480">
+<img src="docs/work-mode.en.png?v=0.1.2" alt="Work mode" width="480">
 
 </details>
 
