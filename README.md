@@ -12,7 +12,7 @@
 
 [**⬇️ 다운로드**](../../releases/latest) · [사용법](#-설치--3단계면-끝) · [English](README.en.md)
 
-<img src="docs/farm.png" alt="세션 텃밭 화면" width="900">
+<img src="docs/farm.png?v=0.1.2" alt="세션 텃밭 화면" width="900">
 
 <sub>Anthropic의 공식 제품이 아니에요 · 내 Claude 계정으로 쓰는 개인 앱이에요</sub>
 
@@ -90,7 +90,7 @@
 
 창을 반쪽으로 줄이면 답과 입력창 위주로 바뀌어요. 지금 작물의 권한 질문은 입력창 바로 위에 떠요.
 
-<img src="docs/work-mode.png" alt="작업 모드" width="480">
+<img src="docs/work-mode.png?v=0.1.2" alt="작업 모드" width="480">
 
 </details>
 
