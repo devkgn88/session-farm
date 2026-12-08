@@ -8,7 +8,7 @@
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)
 ![Claude](https://img.shields.io/badge/for-Claude%20Code-D97757)
-![License](https://img.shields.io/badge/license-MIT-8BC34A)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 [**⬇️ 다운로드**](../../releases/latest) · [사용법](#-설치--3단계면-끝) · [English](README.en.md)
 
