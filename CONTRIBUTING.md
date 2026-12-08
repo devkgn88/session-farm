@@ -5,7 +5,7 @@
 
 ## 📜 꼭 지켜 주세요
 
-| | |
+| 규칙 | 내용 |
 |---|---|
 | 🔑 **로그인 정보** | 읽지도 저장하지도 않아요. 로그인은 공식 `claude auth login`에 맡겨요 |
 | 🏠 **내 PC에서만** | 서버는 `127.0.0.1`에서만 열고, 질문 내용은 기본으로 로그에 남기지 않아요 |
@@ -33,7 +33,7 @@ Bug reports, ideas and PRs are welcome 🌱 Please **open an issue first** for b
 
 ## 📜 Ground rules
 
-| | |
+| Rule | Details |
 |---|---|
 | 🔑 **Credentials** | Never read or store them. Leave login to the official `claude auth login` |
 | 🏠 **Local only** | Serve on `127.0.0.1` only, and don't log prompt text by default |
