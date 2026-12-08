@@ -12,7 +12,7 @@ const DIST = path.join(ROOT, 'dist');
 const STAGE = path.join(DIST, 'SessionFarm');
 const version = require(path.join(ROOT, 'package.json')).version;
 // 배포 파일(zip·exe)에서 뺄 것: 작업 일지·아이콘 만들기·설치 프로그램 원본·git 설정
-const SKIP = [/^TASKS\.md$/, /^make-icon\.js$/, /^installer\//, /^\.gitignore$/];
+const SKIP = [/^TASKS\.md$/, /^make-icon\.js$/, /^installer\//, /^docs\//, /^\.gitignore$/];
 // GitHub 저장소에 올릴 소스(dist/repo-upload): 작업 일지만 뺀다
 const REPO_SKIP = [/^TASKS\.md$/];
 

@@ -172,7 +172,7 @@
     [/^🧺 (.+)에 수확했는데, 그 뒤에 다시 대화해서 밭에 돌아왔어요\. 끝났으면 한 번 더 $/, '🧺 Harvested at $1, but it came back after more conversation. If it is done, click '],
     [/^를 눌러 주세요\.$/, ' again.'],
     [/^🧾 마지막 부탁 \(내 질문\) · /, '🧾 Last request (my question) · '], [/^🧑‍🌾 농부의 답 · /, "🧑‍🌾 Farmer's answer · "],
-    [/^커밋 (\d+)회$/, '$1 commits'], [/^📜 이전 대화 \($/, '📜 Earlier conversation ('], [/^개 · 최신순\)$/, ' · newest first)'],
+    [/^커밋 (\d+)회$/, (_, c) => `${c} commit${c === '1' ? '' : 's'}`], [/^📜 이전 대화 \($/, '📜 Earlier conversation ('], [/^개 · 최신순\)$/, ' · newest first)'],
     [/^🔧 이 답에서 사용한 도구 (\d+)개/, '🔧 Tools used for this answer: $1'], [/^🔧 지금까지 사용한 도구 (\d+)개/, '🔧 Tools used so far: $1'], [/^🔧 사용한 도구 (\d+)개$/, '🔧 Tools used: $1'],
     [/ · 💬 중간 메모 (\d+)개/, ' · 💬 Notes: $1'],
     // 벌레 카드

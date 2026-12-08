@@ -1,42 +1,143 @@
-# 🌱 Session Farm
+<div align="center">
 
-**made by Ganam Kim (김가남)** · MIT License · [한국어](README.md)
+<img src="docs/icon.png" width="96" alt="Session Farm icon">
 
-A local app that shows your AI coding assistant sessions as a pixel-art vegetable garden, and lets you keep working with them right from there.
+# Session Farm
 
-- 🌾 **One garden bed = one project folder**, 🍅 **one crop = one session**. Sessions started in the same folder grow side by side in the same bed.
-- Read the state from the crop: 🌱 growing · 💧 needs water (waiting for you) · ✨ just ripened · 🧺 ready to harvest · 🐛 bugs (something went wrong)
-- Ask follow-up questions, answer permission requests, and plant new sessions without leaving the app.
+**See your AI coding sessions as a pixel farm — and keep working with them right there 🌱**
 
-> ⚠️ This is **not an official Anthropic product.**
-> It is a personal tool that uses the official Claude Agent SDK, signed in **with your own Claude account**.
-> The app never asks for, reads, or stores your login credentials.
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)
+![Claude](https://img.shields.io/badge/for-Claude%20Code-D97757)
+![License](https://img.shields.io/badge/license-MIT-8BC34A)
 
-## Install (Windows)
-1. All you need is a Claude account (a plan that includes Claude Code).
-2. Download **`SessionFarm-Setup-x.y.z.exe`** from [Releases](../../releases/latest) and run it.
-   - Windows may show a blue "Windows protected your PC" screen because this free personal app is not code-signed → **More info → Run anyway**
-   - If Node.js is missing, the installer offers to install it.
-3. Open 🌱 **Session Farm** from the desktop or Start menu and click **🔑 Log in** at the top right to sign in with your account. (If this PC is already logged in to Claude Code, it just works)
+[**⬇️ Download**](../../releases/latest) · [Getting started](#-install--3-steps) · [한국어](README.md)
 
-It installs into your own user folder (`AppData\Local\Programs\SessionFarm`) without admin rights. To update, just run a newer installer.
+<img src="docs/farm.en.png" alt="Session Farm" width="900">
 
-<details><summary>Install from zip instead</summary>
+<sub>Not an official Anthropic product · a personal app that runs with your own Claude account</sub>
 
-Install [Node.js](https://nodejs.org) LTS first, unzip `SessionFarm-x.y.z.zip` from Releases and double-click **`설치.bat`** (install). Updating works the same way.
+</div>
+
+---
+
+## ✨ What it does
+
+| | |
+|---|---|
+| 🌾 **One bed = one project folder** | Sessions started in the same folder grow side by side |
+| 🍅 **One crop = one session** | The crop's look tells you its state at a glance |
+| 💧 **Keep asking right there** | Ask, approve permissions, and plant new sessions — all in the app |
+| 🛡 **Fence (security levels)** | Checks for secrets and personal data on your PC before sending |
+
+## 🌱 Crop states
+
+| Look | Meaning |
+|---|---|
+| 🌱 **Growing** | The AI is working |
+| 💧 **Needs water** | Waiting for your answer (drooping leaves, cracked soil) |
+| ✨ **Just ripened** | A new answer arrived |
+| 🧺 **Ready to harvest** | All done |
+| 🐛 **Bug** | Something went wrong — click to see why |
+
+<details>
+<summary><b>🌾 Crop guide</b> — tomato · carrot · corn · strawberry · eggplant</summary>
+<br>
+
+Each crop looks different from the sprout stage, so you can tell projects apart at a glance.
+
+<img src="docs/crops.en.png" alt="5 crops × 5 states" width="640">
+
 </details>
 
-## Uninstall
-- Installed with the exe: **Settings → Apps → Installed apps → Session Farm → Uninstall**
-- Installed from zip: run **`제거.bat`** (uninstall) in the folder, then delete the folder
+## 🚀 Install — 3 steps
 
-Your Claude login and session history (the `.claude` folder) belong to Claude and are not touched.
+**1️⃣ Download** — `SessionFarm-Setup-x.y.z.exe` from [Releases](../../releases/latest)
 
-## Contributing
-Bug reports, ideas and PRs are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). 🌱
+**2️⃣ Install** — run it (no admin rights needed)
 
-## License
-[MIT](LICENSE) — free to use, modify, share, and even sell.
-The only condition: **keep the `LICENSE` file and the author credit (© 2026 Ganam Kim).** 🌱
+**3️⃣ Log in** — open 🌱 Session Farm and click **🔑 Log in** at the top right
 
-The MIT license covers this app's code only. The Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) downloaded during install is not included in this repository and is governed by [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance).
+> All you need is **a Claude account with Claude Code access**. If this PC is already logged in to Claude Code, it just works.
+
+<details>
+<summary>🛡 A blue "Windows protected your PC" screen appears</summary>
+<br>
+
+This free personal app isn't code-signed. Click **More info → Run anyway**.
+</details>
+
+<details>
+<summary>📦 I'd rather install from a zip</summary>
+<br>
+
+Install [Node.js](https://nodejs.org) LTS first, unzip the zip from Releases and double-click **`설치.bat`** (install).
+</details>
+
+<details>
+<summary>🔄 How do I update?</summary>
+<br>
+
+Just run a newer installer. Your settings and history stay as they are.
+</details>
+
+## 🧭 More
+
+<details>
+<summary><b>Half-screen work mode</b> — keep it next to your code</summary>
+<br>
+
+Make the window half-width and it switches to answer + input first. Permission questions for the current crop appear right above the input.
+
+<img src="docs/work-mode.en.png" alt="Work mode" width="480">
+
+</details>
+
+<details>
+<summary><b>🛡 Fence — 3 security levels</b></summary>
+<br>
+
+| Level | Checks | When something is found |
+|---|---|---|
+| 🌱 Light | Secrets | Warning only |
+| 🌿 Basic (default) | + personal data · person names | Suggests sending with name tags (`[Name1]`) |
+| 🌳 Tight | + external scanner (gitleaks, etc.) | Blocks sending as is |
+
+All checks run **on your PC only**. Even when sent as name tags, you still see the original names on screen.
+</details>
+
+<details>
+<summary><b>And also</b></summary>
+<br>
+
+- 🌐 **Korean / English** switch (🌐 button in the header)
+- 🧑‍🌾 The **farmer** reacts to your farm — click to chat
+- ☀️ The sky changes with time of day, seasons and holidays
+- 🧺 **Harvest** finished sessions into the barn
+- 💻 Sessions open in a terminal are shown and locked here (to keep history clean)
+</details>
+
+## 🗑 Uninstall
+
+- **Installed with the exe** → Settings → Apps → Installed apps → Session Farm → Uninstall
+- **Installed from zip** → run `제거.bat` (uninstall) in the folder → delete the folder
+
+<sub>Your Claude login and session history (the `.claude` folder) belong to Claude and are not touched.</sub>
+
+## 🔒 Privacy
+
+- Never **asks for, reads, or stores** your login credentials
+- The server only listens on **your PC (127.0.0.1)**
+- Question text is not written to logs by default
+
+## 🤝 Contributing · 📄 License
+
+Bug reports, ideas and PRs are welcome → [CONTRIBUTING.md](CONTRIBUTING.md)
+
+[MIT](LICENSE) — use, modify and share freely. **Just keep the `LICENSE` file and the author credit (© 2026 Ganam Kim).**
+
+<sub>The MIT license covers this app's code only. The Claude Agent SDK downloaded during install is not included in this repository and is governed by [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance).</sub>
+
+<div align="center">
+<br>
+made with 🌱 by Ganam Kim
+</div>
