@@ -62,18 +62,35 @@ en.InstallFailed=Could not download the required packages.%nCheck your internet 
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "{#Stage}\*"; DestDir: "{app}"; Excludes: "설치.bat,제거.bat"; Flags: recursesubdirs ignoreversion
+Source: "{#Stage}\*"; DestDir: "{app}"; Excludes: "install.bat,uninstall.bat"; Flags: recursesubdirs ignoreversion
+
+[InstallDelete]
+; 0.1.2까지는 서버·실행 파일이 앱 폴더 맨 위에 있었다 → 0.1.3부터 server\, bin\로 옮김. 덮어 설치할 때 옛 위치 파일을 지운다
+Type: files; Name: "{app}\server.js"
+Type: files; Name: "{app}\security.js"
+Type: files; Name: "{app}\rules.js"
+Type: files; Name: "{app}\picker.js"
+Type: files; Name: "{app}\protocol.js"
+Type: files; Name: "{app}\flash.js"
+Type: files; Name: "{app}\restart.js"
+Type: files; Name: "{app}\install.js"
+Type: files; Name: "{app}\launch.vbs"
+Type: files; Name: "{app}\focus.ps1"
+Type: files; Name: "{app}\install-shortcut.ps1"
+Type: files; Name: "{app}\다시시작.bat"
+Type: files; Name: "{app}\README.en.md"
+Type: files; Name: "{app}\CONTRIBUTING.md"
 
 [Icons]
-Name: "{userprograms}\{cm:AppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\launch.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\public\farm.ico"
-Name: "{userdesktop}\{cm:AppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\launch.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\public\farm.ico"; Tasks: desktopicon
+Name: "{userprograms}\{cm:AppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\bin\launch.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\public\farm.ico"
+Name: "{userdesktop}\{cm:AppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\bin\launch.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\public\farm.ico"; Tasks: desktopicon
 
 [Registry]
 ; 서버가 켜질 때 등록하는 sessionfarm:// 링크 — 제거할 때 같이 지운다
 Root: HKCU; Subkey: "Software\Classes\sessionfarm"; Flags: uninsdeletekey dontcreatekey
 
 [Run]
-Filename: "{sys}\wscript.exe"; Parameters: """{app}\launch.vbs"""; Description: "{cm:LaunchApp}"; Flags: postinstall nowait skipifsilent
+Filename: "{sys}\wscript.exe"; Parameters: """{app}\bin\launch.vbs"""; Description: "{cm:LaunchApp}"; Flags: postinstall nowait skipifsilent
 
 [UninstallDelete]
 ; 설치 뒤에 생긴 것들(패키지·로그·설정·이름표 짝)까지 폴더째 지운다
@@ -118,7 +135,11 @@ procedure StopServer(AppDir: String);
 var
   RC: Integer;
 begin
-  if (NodePath <> '') and FileExists(AppDir + '\restart.js') then
+  if NodePath = '' then Exit;
+  { 0.1.3부터 server\restart.js — 0.1.2 이하를 덮어 설치할 때는 맨 위의 옛 restart.js }
+  if FileExists(AppDir + '\server\restart.js') then
+    Exec(NodePath, '"' + AppDir + '\server\restart.js" --stop', AppDir, SW_HIDE, ewWaitUntilTerminated, RC)
+  else if FileExists(AppDir + '\restart.js') then
     Exec(NodePath, '"' + AppDir + '\restart.js" --stop', AppDir, SW_HIDE, ewWaitUntilTerminated, RC);
 end;
 
@@ -153,7 +174,7 @@ begin
   App := ExpandConstant('{app}');
   WizardForm.StatusLabel.Caption := CustomMessage('Installing');
   WizardForm.ProgressGauge.Style := npbstMarquee;
-  if not Exec(ExpandConstant('{cmd}'), '/s /c "set FARM_NO_SHORTCUT=1&& set FARM_NO_LAUNCH=1&& "' + NodePath + '" "' + App + '\install.js""', App, SW_HIDE, ewWaitUntilTerminated, RC) or (RC <> 0) then
+  if not Exec(ExpandConstant('{cmd}'), '/s /c "set FARM_NO_SHORTCUT=1&& set FARM_NO_LAUNCH=1&& "' + NodePath + '" "' + App + '\server\install.js""', App, SW_HIDE, ewWaitUntilTerminated, RC) or (RC <> 0) then
     MsgBox(FmtMessage(CustomMessage('InstallFailed'), [App + '\logs\install.log']), mbError, MB_OK);
   WizardForm.ProgressGauge.Style := npbstNormal;
 end;

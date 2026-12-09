@@ -3,7 +3,7 @@
 // 세션 하나당 claude 프로세스 하나를 열어두고, 후속 질문은 같은 프로세스로 밀어 넣는다.
 const crypto = require('crypto');
 const auth = require('./auth');
-const security = require('../../security');
+const security = require('../../server/security');
 const usage = require('./usage');
 const fs = require('fs');
 

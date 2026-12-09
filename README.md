@@ -10,7 +10,7 @@
 ![Claude](https://img.shields.io/badge/for-Claude%20Code-D97757)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-[**⬇️ 다운로드**](../../releases/latest) · [사용법](#-설치--3단계면-끝) · [English](README.en.md)
+[**⬇️ 다운로드**](../../releases/latest) · [사용법](#-설치--3단계면-끝) · [English](docs/README.en.md)
 
 <img src="docs/farm.png?v=0.1.2" alt="세션 텃밭 화면" width="900">
 
@@ -70,7 +70,7 @@
 <summary>📦 exe 대신 zip으로 설치하고 싶어요</summary>
 <br>
 
-[Node.js](https://nodejs.org) LTS를 먼저 설치하고, Releases의 zip을 풀어서 **`설치.bat`** 을 더블클릭하세요.
+[Node.js](https://nodejs.org) LTS를 먼저 설치하고, Releases의 zip을 풀어서 **`bin` 폴더의 `install.bat`** 을 더블클릭하세요.
 </details>
 
 <details>
@@ -123,7 +123,7 @@
 ## 🗑 제거
 
 - **exe로 설치** → 설정 → 앱 → 설치된 앱 → 세션 텃밭 → 제거
-- **zip으로 설치** → 폴더의 `제거.bat` 실행 → 폴더 삭제
+- **zip으로 설치** → `bin` 폴더의 `uninstall.bat` 실행 → 폴더 삭제
 
 <sub>Claude 로그인과 대화 기록(`.claude` 폴더)은 Claude 것이라 건드리지 않아요.</sub>
 
@@ -135,7 +135,7 @@
 
 ## 🤝 같이 키우기 · 📄 라이선스
 
-버그 제보 · 아이디어 · PR 환영해요 → [CONTRIBUTING.md](CONTRIBUTING.md)
+버그 제보 · 아이디어 · PR 환영해요 → [CONTRIBUTING.md](docs/CONTRIBUTING.md)
 
 [MIT](LICENSE) — 자유롭게 쓰고 고치고 나눠도 돼요. **`LICENSE`와 만든 사람 표시(© 2026 김가남)만 남겨 주세요.**
 
