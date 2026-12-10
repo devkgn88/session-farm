@@ -79,6 +79,7 @@
     '세션은 살아 있어요. 아래 오류를 보고 다시 보내면 이어서 자라요.': 'The session is still alive. Check the error below and send again to continue.',
     '연결이 끊겨서 세션을 닫았어요. 다시 보내면 같은 세션을 이어서 열어요.': 'The connection dropped, so the session was closed. Send again to reopen the same session.',
     '보낸 질문': 'Question sent', '사유': 'Reason', '경고 메시지': 'Warnings', 'stderr: 남은 출력 없음': 'stderr: no output left',
+    "🛡️ 회사 보안 장비가 이 질문을 막았어요": "🛡️ The company security gateway blocked this question", "🛡️ 회사 보안 장비가 이 질문을 막았어요.": "🛡️ The company security gateway blocked this question.", "Claude에게 가지 않아서 답이 없어요.": "It never reached Claude, so there's no answer.", "보안 장비의 검사기가 잠깐 응답하지 않아서 안전하게 막은 거예요. 질문 문제가 아닐 수 있으니, 잠시 뒤 그대로 다시 보내 보세요.": "The gateway's checker didn't respond for a moment, so it blocked to be safe. It may not be your question — try sending it again as is in a little while.", "개인정보(이름·메일 등)가 있다고 판단했어요. 이 질문뿐 아니라 이 대화에 앞서 들어온 파일·명령 결과 때문일 수도 있어요. 이름을 빼거나 🙈 가려서 보내 보고, 계속 막히면 새 대화로 시작해 보세요.": "It judged that there was personal data (names, emails, etc.). It may come not only from this question but also from files or command results earlier in this conversation. Try removing names or sending with 🙈 name tags; if it keeps getting blocked, start a new conversation.", "Claude에게 가지 않아서 답이 없어요. 내용을 조금 바꿔서 다시 보내 보세요.": "It never reached Claude, so there's no answer. Try changing the wording a little and send again.", "🛡️ 명령 결과가 회사 보안 장비에 통째로 가려져서, Claude는 그 내용을 못 봤어요": "🛡️ A command result was fully masked by the company security gateway, so Claude could not see it", "🛡️ 답이 오지 않았어요 · 아래는 그 전 답": "🛡️ No answer came · below is the previous answer", "(답 없음 — 보안 장비가 막음)": "(No answer — blocked by the security gateway)", "보안 장비가 보낸 원문": "Original message from the gateway", "보안 장비가 질문을 막았어요": "The security gateway blocked a question", "🛡️ 보안 검사가 남긴 메시지": "🛡️ Message from the security check", "🛡️ 보안 검사가 메시지를 남겼어요": "🛡️ The security check left a message",
     '🔑 다시 로그인': '🔑 Log in again', '📜 로그 전체 보기': '📜 Full log', '📋 로그 파일 경로 복사': '📋 Copy log file path', '✔ 확인했어요 (표시 지우기)': '✔ Got it (clear)',
     // 입력창
     '권한': 'Permission', '기본': 'Default', '💧 물 주기': '💧 Water', '⏹ 멈추기': '⏹ Stop', '🔌 닫기': '🔌 Close', '텃밭의 연결을 닫아요': "Close Farm's connection",
@@ -203,7 +204,7 @@
     [/^(🔧 )?(.+) 실행해도 될까요\?$/, '$1May I run $2?'],
     [/^다른 작물에 질문 (\d+)개가 있어요\.$/, 'Other crops have $1 question(s).'],
     [/^(?:🐔 질문 ([0-9]+)개)?(?: · )?(?:🔔 새 알림 ([0-9]+)개)? — 열기$/, (_, q, n) => [q && `🐔 ${q} question(s)`, n && `🔔 ${n} new alert(s)`].filter(Boolean).join(' · ') + ' — open'],
-    [/^보내지 못해서 질문을 입력창에 되돌려 놨어요 — (.+)$/, (_, w) => "Couldn't send, so your question is back in the input box — " + w.replace('고쳐서 다시 보내 주세요', 'edit it and send again').replace(/^훅이 질문을 막았어요/, 'A hook blocked it').replace(/^자라다가 멈췄어요/, 'Stopped while growing').replace(/^벌레가 생겼어요/, 'Got a bug')],
+    [/^보내지 못해서 질문을 입력창에 되돌려 놨어요 — (.+)$/, (_, w) => "Couldn't send, so your question is back in the input box — " + w.replace('회사 보안 장비가 막았어요 (작물을 눌러 자세히 보기)', 'blocked by the company security gateway (click the crop for details)').replace('고쳐서 다시 보내 주세요', 'edit it and send again').replace(/^훅이 질문을 막았어요/, 'A hook blocked it').replace(/^자라다가 멈췄어요/, 'Stopped while growing').replace(/^벌레가 생겼어요/, 'Got a bug')],
     [/^🐔 (?:(\d+)번 )?\[(.+)\] 질문함에 물어볼 게 생겼어요$/, (_, n, t) => `🐔 ${n ? '#' + n + ' ' : ''}[${t}] has a question in the inbox`],
     [/^\((\d+)\) 세션 텃밭$/, '($1) Session Farm'],
     // 알림
@@ -213,6 +214,7 @@
     [/^🐛 세션에 벌레가 생겼어요: (.*) — 작물을 누르면 이유가 보여요$/, '🐛 Session bug: $1 — click the crop to see why'],
     [/^🚫 훅이 질문을 막았어요: (.*) — 작물을 누르면 자세히 보여요$/, '🚫 A hook blocked the question: $1 — click the crop for details'],
     [/^⚠️ 자라다가 멈췄어요: (.*) — 작물을 누르면 자세히 보여요$/, '⚠️ Stopped: $1 — click the crop for details'],
+    [/^🛡️ 명령 결과 (\d+)개가 회사 보안 장비에 통째로 가려져서, Claude는 그 내용을 못 보고 답했어요\.$/, '🛡️ $1 command result(s) were fully masked by the company security gateway, so Claude answered without seeing them.'],
     [/^🌱 지금 자라는 중 · /, '🌱 Growing now · '], [/^🐔 질문함에서 답을 기다려요$/, '🐔 Waiting for your answer in the inbox'],
     [/자라는 중인 작물이 (\d+)개 있어요\. 끝난 뒤에 적용돼요\./, '$1 crop(s) still growing. Applies when they finish.'],
     [/^서버 코드가 바뀌었어요\. 눌러서 적용 \(연결된 세션은 다음에 보내면 이어서 열려요\)$/, 'Server code changed. Click to apply (connected sessions reopen on your next message)'],
@@ -300,7 +302,7 @@
       <label class="level"><input type="radio" name="secLevel" value="light"><div><b>🌱 Light</b><span>Checks only secrets (API keys, tokens, private keys, password values). Warns but lets you send as is.</span></div></label>
       <label class="level"><input type="radio" name="secLevel" value="basic"><div><b>🌿 Basic <small>default</small></b><span>+ personal data (email, phone, ID numbers, cards, accounts) and person names. Recommends <b>sending with name tags</b>. Sending as is is also allowed.</span></div></label>
       <label class="level"><input type="radio" name="secLevel" value="tight"><div><b>🌳 Tight</b><span>Basic + an external secret scanner (gitleaks, etc.). If anything is found, <b>sending as is is blocked</b>. Question text is never written to logs.</span></div></label>`,
-    '.secret-sub': 'Sending with name tags replaces names, emails, etc. with tags like <code>[Name1]</code>; answers show the original values on the Farm screen (the pairs are stored only on this PC). Secrets are removed as <code>[removed secret]</code>.',
+    '.secret-sub': 'Sending with name tags replaces names, emails, etc. with tags like <code>[Name1]</code>; answers show the original values on the Farm screen. Secrets are removed as <code>[removed secret]</code>.',
     '.relaunch-tip': 'The first time, your browser asks "Open?" → Open. If that fails, click the <b>Session Farm</b> icon on your desktop (no new window opens).',
     '.farm-empty-plant': '🌱 The farm is empty.<br>Widen the <b>Range</b> at the top, or start a new session with <b>🌱 Plant new</b>.',
   };

@@ -104,7 +104,9 @@ Make the window half-width and it switches to answer + input first. Permission q
 | 🌿 Basic (default) | + personal data · person names | Suggests sending with name tags (`[Name1]`) |
 | 🌳 Tight | + external scanner (gitleaks, etc.) | Blocks sending as is |
 
-All checks run **on your PC only**. Even when sent as name tags, you still see the original names on screen.
+All checks run **on your PC only**. Even when sent as name tags, you still see the original names on screen. The tag-to-original pairs are stored only in `aliases.json` in the app folder and never leave your PC (delete it and tags in past answers will no longer be shown as the original values).
+
+If a company security gateway blocks a question or fully masks a command result, the crop shows 🛡️ with the reason and what to do.
 
 The fence in the sky strip above the farm changes shape with the level (Light = low posts · Basic = wooden fence · Tight = tall fence + padlock). Click the **Security · Basic** sign on the fence to change it; hover for a description. It applies to all crops.
 </details>

@@ -53,8 +53,8 @@ body.resizing { cursor: col-resize; user-select: none; }
 .filter button:disabled { opacity: .45; cursor: default; }
 .farm-wrap { position: relative; flex: 1 1 0; min-height: 200px; display: flex; }
 .farm { background: var(--grass); border-radius: 10px; padding: 10px; overflow-y: auto; flex: 1; }
-#weatherCanvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; border-radius: 10px; }
-.beds { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; align-items: start; }
+/* 벽돌 쌓기: 4px 줄 단위로 칸 높이만큼 차지하고(grid-row span은 farm.js가 잼), dense로 빈 곳을 뒤 칸이 메운다 */
+.beds { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 10px; row-gap: 0; grid-auto-rows: 4px; grid-auto-flow: row dense; align-items: start; }
 .bed { background: var(--bed); border-radius: 10px; padding: 6px; }
 .sign { display: flex; align-items: center; gap: 6px; background: #F3D9A8; border: 2px solid var(--soilDk); border-left-width: 6px; border-radius: 6px; padding: 4px 7px; font-size: 12.5px; font-weight: 800; margin-bottom: 5px; }
 .sign .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -156,6 +156,10 @@ body.resizing { cursor: col-resize; user-select: none; }
 .crash-card { background: #FBF1EA; border: 2px solid #E3C2A8; border-radius: 10px; padding: 10px 12px; }
 .crash-card h3 { color: var(--bug); }
 .crash-hint { font-size: 12.5px; margin-bottom: 6px; line-height: 1.5; }
+.shield-note { background: #EEF3FA; border: 1.5px solid #B9C9E0; border-radius: 8px; padding: 7px 10px; margin: 6px 0; font-size: 12.5px; line-height: 1.55; }
+.shield-note > div + div, .shield-note b + div { margin-top: 3px; }
+.shield-lbl { margin-top: 6px; font-weight: 700; font-size: 12px; }
+.shield-msg { margin-top: 4px; padding: 6px 8px; background: #FFFBEA; border: 1px solid #E8D58A; border-radius: 6px; font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; }
 .crash-lbl { font-size: 11.5px; font-weight: 700; margin: 8px 0 3px; color: #7a5a32; }
 .perm-code { font-family: Consolas, monospace; font-size: 11.5px; background: #2F3B24; color: #EAF6D8; padding: 6px 8px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; max-height: 220px; overflow: auto; }
 
@@ -303,7 +307,8 @@ textarea.invalid, select.invalid, input.invalid { border-color: #E07A6E !importa
   #left .sky, #credit { display: none !important; }
 
   /* 질문함 띠 → 오른쪽 서랍 (사용량도 서랍 안) */
-  .inbox-bar { flex-shrink: 0; margin-bottom: 8px; border: 2px solid #E0C24A; border-radius: 10px; background: #FFF3B0; cursor: pointer; text-align: left; font-size: 13px; font-weight: 700; padding: 7px 12px; animation: blink 1.6s steps(1) infinite; }
+  .inbox-bar { flex-shrink: 0; margin-bottom: 8px; border: 2px solid #E0C24A; border-radius: 10px; background: #FFF3B0; cursor: pointer; text-align: left; font-size: 13px; font-weight: 700; padding: 7px 12px; }
+  .inbox-bar.flash { animation: blink 1.6s steps(1) 3; } /* 새 소식이 올 때 3번만 깜빡이고 그다음엔 가만히 */
   #inbox { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 90vw); z-index: 20; border-radius: 14px 0 0 14px; background: var(--sky); padding: 10px; box-shadow: -8px 0 24px rgba(40, 50, 30, .2); transform: translateX(calc(100% + 12px)); transition: transform .18s ease-out; }
   body.drawer-open #inbox { transform: none; }
   .drawer-close { margin-left: 4px; border: 2px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; font-size: 12px; font-weight: 700; padding: 1px 8px; }

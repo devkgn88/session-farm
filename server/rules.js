@@ -35,8 +35,12 @@
     // "이름 <메일>" 꼴 (git log --format, 메일 목록)
     ['사람 이름', /(?:^|[\s,(:])((?:[A-Z][a-z]+(?:[ .-][A-Z][a-z]+)+)|[가-힣]{2,4})[ \t]*<[^<>\n]*@[^<>\n]*>/gm, null, 'name', 1],
     // 한국 이름 + 호칭: "홍길동 님", "김철수 매니저님", "이영희님이" (예시는 지어낸 이름)
-    ['사람 이름', /(?<![가-힣])([가-힣]{2,4})[ \t]?(?=(?:님|씨|매니저님?|프로님?|책임님?|선임님?|수석님?|연구원님?|사원님?|주임님?|대리님?|과장님?|차장님?|부장님?|팀장님?|실장님?|본부장님?|이사님?|상무님?|전무님?|대표님?|강사님?|교수님?))/g, m => !NOT_NAMES.has(m[1]) && !/^(?:고객|회원|사용자|관리자|담당자|작성자|사장|선생|기사|여러분|선배|후배|동료|팀원|개발자|운영자|외주사|협력사|본부|우리|저희|그분|이분|저분|매니저|프로|책임|선임|수석|연구원|사원|주임|대리|과장|차장|부장|팀장|실장|본부장|이사|상무|전무|대표|강사|교수|하나|부처|선생|형|누구|어느분)$/.test(m[1]), 'name', 1],
+    // "홍길동 리더님"처럼 직함이 오면 직함이 아니라 그 앞의 이름을 잡는다 (직함을 이름으로 착각하면 진짜 이름이 그대로 나간다)
+    ['사람 이름', /(?<![가-힣])([가-힣]{2,4})[ \t]?(?=(?:님|씨|(?:매니저|프로|책임|선임|수석|연구원|책임연구원|선임연구원|수석연구원|연구위원|위원|사원|주임|대리|과장|차장|부장|팀장|파트장|그룹장|셀장|센터장|실장|본부장|단장|소장|원장|국장|처장|리더|이사|상무|전무|대표|강사|교수)님?|(?:PM|PL|PO|CP|TL|PD|PE|QA|BM|CTO|CEO|CFO|COO|CIO|VP)[ \t]?님))/g, m => !notName(m[1]), 'name', 1],
   ];
+  // 호칭·직함 앞에 와도 사람 이름이 아닌 말 (직함 자체, 가족·관계 말 등)
+  const NOT_NAME_RE = /^(?:고객|회원|사용자|관리자|담당|담당자|작성자|사장|선생|기사|여러분|선배|후배|동료|팀원|개발자|운영자|외주사|협력사|본부|우리|저희|그분|이분|저분|매니저|프로|책임|선임|수석|연구원|책임연구원|선임연구원|수석연구원|연구위원|위원|사원|주임|대리|과장|차장|부장|팀장|파트장|그룹장|셀장|센터장|실장|본부장|단장|소장|원장|국장|처장|리더|이사|상무|전무|대표|강사|교수|하나|부처|하느|아드|아저|아줌|아가|형|누구|어느분|작가|감독|기자|변호사|세무사|회계사|학생|학부모|사부)$/;
+  function notName(n) { return NOT_NAMES.has(n) || NOT_NAME_RE.test(n); }
 
   // 계좌 번호로 볼 최소 숫자 개수 (2026-11-20 같은 날짜는 8자리라 빠진다)
   const ACCOUNT_MIN_DIGITS = 10;
@@ -96,7 +100,18 @@
     return out;
   }
 
-  const api = { scan, mask, preview };
+  // 회사 보안 장비(밖으로 나가는 글 검사)가 막거나 가린 흔적인지: null | 'retry'(검사기 오류로 안전하게 막음) | 'pii'(개인정보로 판단) | 'other'
+  function securityBlock(msg) {
+    const t = String(msg || '');
+    if (!/DLP|egress|REDACTED|redact|masked|fail-closed|전체 가림|가림|보안 (?:장비|검사)|personal data|PII|개인정보/i.test(t)) return null;
+    if (/fail-closed|LLM 오류|time ?out|timed out|HTTP 0{3}\b|HTTP 5\d\d/i.test(t)) return 'retry';
+    if (/PII|개인정보|personal data|pii-/i.test(t)) return 'pii';
+    return 'other';
+  }
+  // 통째로 가려진 글인지 (메일 주소 하나만 바꾼 부분 가림은 내용이 남아 있으니 제외)
+  const isMaskedMark = t => { const s = String(t || '').trim(); return /\[REDACTED[^\]]*(?:전체 가림|entire|whole)/i.test(s) || /^(?:"|\[\{.*"text":")?\[REDACTED[^\]]*\](?:"|"\}\])?$/.test(s); };
+
+  const api = { scan, mask, preview, notName, securityBlock, isMaskedMark };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.FarmRules = api;
 })(typeof window !== 'undefined' ? window : globalThis);

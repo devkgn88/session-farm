@@ -102,16 +102,24 @@ function detectFinished() {
 
 // ---------- 🔔 알림 칸 (질문함 아래) ----------
 // 작물 소식을 텃밭 안에 쌓아 둔다 — Windows 알림이 막혀 있어도 놓치지 않게. 최근 30개, 이 PC에만 기억
-const NEWS_KIND = { done: ['🍅', '열매가 열렸어요'], waiting: ['💧', '물을 기다려요'], crashed: ['🐛', '벌레가 생겼어요'], stopped: ['⚠️', '자라다가 멈췄어요'], blocked: ['🚫', '훅이 질문을 막았어요'] };
-const NEWS_PROBLEM = new Set(['crashed', 'stopped', 'blocked']);
+const NEWS_KIND = { done: ['🍅', '열매가 열렸어요'], waiting: ['💧', '물을 기다려요'], crashed: ['🐛', '벌레가 생겼어요'], stopped: ['⚠️', '자라다가 멈췄어요'], blocked: ['🚫', '훅이 질문을 막았어요'], shield: ['🛡️', '보안 장비가 질문을 막았어요'] };
+const NEWS_PROBLEM = new Set(['crashed', 'stopped', 'blocked', 'shield']);
 let news = store.get('news', []);
+// 지금 이 작물을 보고 있나: 고른 작물 + 창이 앞에 떠 있음 (다른 프로그램을 쓰는 중이면 "안 보는 중")
+const watching = id => id === selectedId && !document.hidden && document.hasFocus();
 function addNews(kind, s) {
   // 같은 일이 실시간 이벤트와 목록 새로고침 양쪽에서 들어오면 한 번만 (먼저 온 자세한 쪽을 남김)
-  if (news.some(n => n.id === s.id && !n.read && Date.now() - n.ts < 15000 && (n.kind === kind || (NEWS_PROBLEM.has(n.kind) && NEWS_PROBLEM.has(kind))))) return;
-  news = [{ id: s.id, kind, title: s.title, ts: Date.now(), read: false }, ...news.filter(n => !(n.id === s.id && n.kind === kind && !n.read))].slice(0, 30);
+  if (news.some(n => n.id === s.id && Date.now() - n.ts < 15000 && (n.kind === kind || (NEWS_PROBLEM.has(n.kind) && NEWS_PROBLEM.has(kind))))) return;
+  // 보고 있는 작물의 소식은 이미 화면에 보이니까 "읽음"으로 기록만 (숫자·띠 없음)
+  const seenNow = watching(s.id);
+  news = [{ id: s.id, kind, title: s.title, ts: Date.now(), read: seenNow }, ...news.filter(n => !(n.id === s.id && n.kind === kind && !n.read))].slice(0, 30);
   store.set('news', news);
-  renderNews(true);
+  renderNews(!seenNow);
 }
+// 창으로 돌아오면, 보고 있던 작물에 그사이 쌓인 알림은 읽은 걸로
+window.addEventListener('focus', () => {
+  if (selectedId && news.some(n => n.id === selectedId && !n.read)) { news.forEach(n => { if (n.id === selectedId) n.read = true; }); store.set('news', news); renderNews(); }
+});
 function renderNews(fresh) {
   const unread = news.filter(n => !n.read).length;
   $('#newsCount').textContent = unread; $('#newsCount').classList.toggle('hidden', !unread);
@@ -195,12 +203,26 @@ const CRASH_HEAD = {
   auth: ['🔑 로그인이 끊겼어요', '로그인이 끊겨서 이 질문을 못 보냈어요. [🔑 다시 로그인]을 누르면 터미널이 열리고 브라우저 로그인 창이 떠요. 로그인한 뒤 같은 질문을 다시 보내면 이어서 자라요.'],
   blocked: ['🚫 훅이 질문을 막았어요', 'UserPromptSubmit 훅(보안 검사 등)이 이 질문을 모델에 보내기 전에 막았어요. 비밀키·개인정보처럼 보이는 부분을 빼거나 바꿔서 다시 보내 주세요.'],
   'turn-error': ['⚠️ 자라다가 오류로 멈췄어요', '세션은 살아 있어요. 아래 오류를 보고 다시 보내면 이어서 자라요.'],
+  security: ['🛡️ 회사 보안 장비가 이 질문을 막았어요', ''],
   exception: ['🐛 AI 프로세스가 꺼졌어요', '연결이 끊겨서 세션을 닫았어요. 다시 보내면 같은 세션을 이어서 열어요.'],
   exited: ['🐛 AI 프로세스가 예고 없이 끝났어요', '연결이 끊겨서 세션을 닫았어요. 다시 보내면 같은 세션을 이어서 열어요.'],
 };
+// 🛡️ 회사 보안 장비가 막거나 가렸을 때의 안내 (막힘 이유별로 할 일을 다르게)
+const SHIELD_HINT = {
+  retry: '보안 장비의 검사기가 잠깐 응답하지 않아서 안전하게 막은 거예요. 질문 문제가 아닐 수 있으니, 잠시 뒤 그대로 다시 보내 보세요.',
+  pii: '개인정보(이름·메일 등)가 있다고 판단했어요. 이 질문뿐 아니라 이 대화에 앞서 들어온 파일·명령 결과 때문일 수도 있어요. 이름을 빼거나 🙈 가려서 보내 보고, 계속 막히면 새 대화로 시작해 보세요.',
+  other: 'Claude에게 가지 않아서 답이 없어요. 내용을 조금 바꿔서 다시 보내 보세요.',
+};
+function shieldNote(sh, msgs) {
+  const m = (msgs || []).length ? `<div class="shield-lbl">🛡️ 보안 검사가 남긴 메시지</div>${msgs.map(x => `<div class="shield-msg">${esc(x)}</div>`).join('')}` : '';
+  if (!sh || (!sh.blocked && !sh.masked)) return m ? `<div class="shield-note">${m}</div>` : '';
+  return `<div class="shield-note">${sh.blocked ? `<b>🛡️ 회사 보안 장비가 이 질문을 막았어요.</b> Claude에게 가지 않아서 답이 없어요.<div>${esc(SHIELD_HINT[sh.blocked] || SHIELD_HINT.other)}</div>` : ''}${sh.masked ? `<div>🛡️ 명령 결과 ${sh.masked}개가 회사 보안 장비에 통째로 가려져서, Claude는 그 내용을 못 보고 답했어요.</div>` : ''}${m}</div>`;
+}
+
 function crashCard(c, id) {
   if (!c) return '';
-  const [head, hint] = CRASH_HEAD[c.kind] || ['🐛 벌레가 생겼어요', ''];
+  let [head, hint] = CRASH_HEAD[c.kind] || ['🐛 벌레가 생겼어요', ''];
+  if (c.kind === 'security') hint = SHIELD_HINT[c.shield] || SHIELD_HINT.other;
   const a = c.lastAction;
   const doing = !a ? '' : a.what === 'setMode' ? `권한 바꾸기 ${MODE_LABEL[a.from] || a.from} → ${MODE_LABEL[a.to] || a.to}` : `질문 보내기 (${MODE_LABEL[c.mode] || c.mode})`;
   const lr = c.lastResult;
@@ -213,10 +235,10 @@ function crashCard(c, id) {
       ${doing ? `<span>👉 직전 동작: ${esc(doing)}</span>` : ''}
     </div>
     ${c.prompt ? `<div class="crash-lbl">보낸 질문</div><div class="bubble">${esc(c.prompt)}</div>` : ''}
-    ${c.message ? `<div class="crash-lbl">사유</div><div class="perm-code">${esc(c.message)}</div>` : ''}
-    ${lr && lr.errors?.length && lr.errors[0] !== c.message ? `<div class="crash-lbl">마지막 결과 · ${esc(lr.subtype)}</div><div class="perm-code">${esc(lr.errors.join('\n'))}</div>` : lr ? `<div class="crash-lbl">마지막 결과 · ${esc(lr.subtype)}</div>` : ''}
+    ${c.message ? `<div class="crash-lbl">${c.kind === 'security' ? '보안 장비가 보낸 원문' : '사유'}</div><div class="perm-code">${esc(c.message)}</div>` : ''}
+    ${c.kind === 'security' ? '' : lr && lr.errors?.length && lr.errors[0] !== c.message ? `<div class="crash-lbl">마지막 결과 · ${esc(lr.subtype)}</div><div class="perm-code">${esc(lr.errors.join('\n'))}</div>` : lr ? `<div class="crash-lbl">마지막 결과 · ${esc(lr.subtype)}</div>` : ''}
     ${c.notices?.length && !(c.kind === 'blocked' && c.notices.length === 1) ? `<div class="crash-lbl">경고 메시지</div><div class="perm-code">${esc(c.notices.join('\n\n'))}</div>` : ''}
-    ${c.stderrTail?.length ? `<div class="crash-lbl">stderr 마지막 ${c.stderrTail.length}줄</div><div class="perm-code">${esc(c.stderrTail.join('\n'))}</div>` : '<div class="crash-lbl">stderr: 남은 출력 없음</div>'}
+    ${c.kind === 'security' ? '' : c.stderrTail?.length ? `<div class="crash-lbl">stderr 마지막 ${c.stderrTail.length}줄</div><div class="perm-code">${esc(c.stderrTail.join('\n'))}</div>` : '<div class="crash-lbl">stderr: 남은 출력 없음</div>'}
     <div class="actions">
       ${c.kind === 'auth' ? '<button class="btn primary" data-login="1">🔑 다시 로그인</button>' : ''}
       <a class="btn" href="/api/log?id=${encodeURIComponent(c.logKey || id)}" target="_blank">📜 로그 전체 보기</a>
@@ -278,7 +300,8 @@ function renderDetail() {
     ${crashCard(s.crash, s.id)}
     <div class="sec"><h3>🧾 마지막 부탁 (내 질문) · ${fmtDate(s.lastPromptTs)}</h3>
       <div class="bubble">${esc(s.lastPrompt)}</div></div>
-    <div class="sec"><h3>${answered ? `🧑‍🌾 농부의 답 · ${fmtDate(s.lastAnswerTs)}` : '🌱 자라는 중… 직전 답'}</h3>
+    <div class="sec"><h3>${answered ? `🧑‍🌾 농부의 답 · ${fmtDate(s.lastAnswerTs)}` : s.lastShield?.blocked ? '🛡️ 답이 오지 않았어요 · 아래는 그 전 답' : '🌱 자라는 중… 직전 답'}</h3>
+      ${shieldNote(s.crash?.kind === 'security' && s.lastShield?.blocked ? { masked: s.lastShield.masked } : s.lastShield, s.shieldMsgs)}
       ${s.status === 'growing' ? `<div class="bubble">답을 찾는 중이에요. 열매가 열리면 알려 드릴게요.</div>` : ''}
       ${s.lastAnswer ? `<div class="answer">${md(s.lastAnswer)}</div>` : ''}
       <div id="lastTools"></div></div>
@@ -328,7 +351,7 @@ async function loadHistory(id) {
   const all = (h.turns || []).map((t, i) => ({ ...t, i }));
   const latest = all.at(-1);
   // 바뀐 게 없으면 손대지 않는다 (펼쳐 둔 칸이 접히거나 화면이 튀지 않게)
-  const sig = all.length + '|' + (latest?.tools?.length || 0) + '|' + (latest?.texts?.length || 0) + '|' + (latest?.texts?.at(-1)?.length || 0);
+  const sig = all.length + '|' + (latest?.tools?.length || 0) + '|' + (latest?.texts?.length || 0) + '|' + (latest?.texts?.at(-1)?.length || 0) + '|' + (latest?.blocked || '') + (latest?.masked || 0);
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
   holdScroll(() => {
@@ -351,11 +374,12 @@ async function loadHistory(id) {
     box.innerHTML = turns.map(t => {
       const key = id + ':' + t.i, last = t.texts.at(-1), notes = t.texts.slice(0, -1);
       return `<details class="turn" data-key="${key}" ${openTurns.has(key) ? 'open' : ''}>
-        <summary><span class="ts">${fmtDate(t.ts)}</span><span class="q">${esc(t.prompt.split('\n')[0].slice(0, 120))}</span>${t.tools.length ? `<span class="tc">🔧${t.tools.length}</span>` : ''}</summary>
+        <summary><span class="ts">${fmtDate(t.ts)}</span><span class="q">${esc(t.prompt.split('\n')[0].slice(0, 120))}</span>${t.blocked || t.masked ? '<span class="tc">🛡️</span>' : ''}${t.tools.length ? `<span class="tc">🔧${t.tools.length}</span>` : ''}</summary>
         <div class="bubble">🧾 ${esc(t.prompt)}</div>
+        ${shieldNote(t)}
         ${notes.length ? `<div class="notes">${notes.map(n => `<div>💬 ${esc(n.slice(0, 400))}</div>`).join('')}</div>` : ''}
         ${t.tools.length ? `<details class="tools" data-key="${key}:tools" ${openTurns.has(key + ':tools') ? 'open' : ''}><summary>🔧 사용한 도구 ${t.tools.length}개</summary>${t.tools.map(x => `<div class="tool-line">${esc(x)}</div>`).join('')}</details>` : ''}
-        <div class="answer">${last ? md(last) : '<i>(답 없음 — 멈췄거나 자라는 중)</i>'}</div>
+        <div class="answer">${last ? md(last) : t.blocked ? '<i>(답 없음 — 보안 장비가 막음)</i>' : '<i>(답 없음 — 멈췄거나 자라는 중)</i>'}</div>
       </details>`;
     }).join('') || '<div style="font-size:12px">기록이 없어요</div>';
   });
@@ -699,7 +723,7 @@ document.querySelectorAll('.gutter').forEach(g => {
     const up = () => {
       g.classList.remove('drag'); document.body.classList.remove('resizing');
       g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
-      window.dispatchEvent(new Event('resize')); // 하늘·날씨 캔버스 다시 맞추기
+      window.dispatchEvent(new Event('resize')); // 하늘 캔버스 다시 맞추기
     };
     g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
   });

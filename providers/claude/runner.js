@@ -4,6 +4,7 @@
 const crypto = require('crypto');
 const auth = require('./auth');
 const security = require('../../server/security');
+const rules = require('../../server/rules');
 const usage = require('./usage');
 const fs = require('fs');
 
@@ -48,6 +49,20 @@ function adoptLog(run, oldKey) {
 }
 
 // ---------- 튕긴 세션 기록 (서버를 껐다 켜도 남도록 파일에) ----------
+// 보안 검사 훅이 남긴 메시지(터미널에선 노란 글씨로 보이는 것) — 세션별 최근 10개, 메모리에만
+const shieldMsgs = {};
+function noteShield(run, text, event) {
+  const k = run.sessionId || run.tempKey;
+  (shieldMsgs[k] ||= []).push({ at: Date.now(), text, event });
+  if (shieldMsgs[k].length > 10) shieldMsgs[k].shift();
+}
+const getShieldMsgs = () => shieldMsgs;
+// 훅 응답에서 사람에게 보여 줄 말: JSON이면 systemMessage·reason, 아니면 stderr·출력
+function hookText(m) {
+  let t = '';
+  try { const j = JSON.parse(m.stdout || m.output || ''); t = j.systemMessage || j.reason || j.stopReason || j.hookSpecificOutput?.additionalContext || ''; } catch {}
+  return String(t || m.stderr || m.output || m.stdout || '').trim().slice(0, 1500);
+}
 let crashes = (() => { try { return JSON.parse(fs.readFileSync(CRASH_FILE, 'utf8')); } catch { return {}; } })();
 function saveCrashes() {
   try { fs.mkdirSync(LOG_DIR, { recursive: true }); fs.writeFileSync(CRASH_FILE, JSON.stringify(crashes, null, 2)); } catch {}
@@ -226,18 +241,19 @@ function finishTurn(run, { subtype, errors = [], result = '', cost }) {
   log(run, `[result] ${subtype}${errors.length ? '\n' + errors.join('\n') : ''}`);
   const authFail = !ok && (run.authFailed || errors.some(auth.isAuthError));
   if (authFail) auth.noteAuthError(errors[0] || run.authFailed);
-  if (!ok) recordFailure(run, { kind: authFail ? 'auth' : subtype === 'blocked_by_hook' ? 'blocked' : 'turn-error', message: errors[0] || run.authFailed || subtype });
+  const shield = !ok && !authFail ? errors.map(rules.securityBlock).find(Boolean) || null : null;
+  if (!ok) recordFailure(run, { kind: authFail ? 'auth' : subtype === 'blocked_by_hook' ? 'blocked' : shield ? 'security' : 'turn-error', shield, message: errors[0] || run.authFailed || subtype });
   run.blocked = null;
-  emit(run, { t: 'done', ok, subtype, errors, result: result || '', cost, auth: !!authFail });
+  emit(run, { t: 'done', ok, subtype, errors, result: result || '', cost, auth: !!authFail, shield });
   // 로그인이 끊긴 프로세스는 닫는다 → 다시 로그인한 뒤 보내면 새 프로세스가 새 로그인으로 이어서 연다
   if (authFail) { run.authFailed = null; close(run.key, 'auth'); }
 }
 
-function failureReason(run, { kind, message, crashed }) {
+function failureReason(run, { kind, message, crashed, shield }) {
   return {
     crashed: !!crashed,
     alive: !crashed && runs.has(run.key),
-    kind, message: String(message || '').slice(0, 1500),
+    kind, shield: shield || null, message: String(message || '').slice(0, 1500),
     lastResult: run.lastResult || null,
     notices: run.notices.slice(-5),
     stderrTail: run.stderr.slice(-12),
@@ -289,6 +305,30 @@ async function pump(run) {
       if (m.type === 'auth_status') {
         log(run, `[auth] authenticating=${m.isAuthenticating}${m.error ? ' error=' + m.error : ''}`);
         if (m.error) run.authFailed = String(m.error).slice(0, 500);
+        continue;
+      }
+      // 훅 실행 기록: 보안 검사 훅이 남긴 메시지만 화면에 보여 준다 (질문을 막는 UserPromptSubmit은 아래 경고 배너로 따로 온다)
+      if (m.type === 'system' && (m.subtype === 'hook_started' || m.subtype === 'hook_progress')) continue;
+      if (m.type === 'system' && m.subtype === 'hook_response') {
+        const text = hookText(m);
+        log(run, `[hook] ${m.hook_event} ${m.hook_name || ''} ${m.outcome}${m.exit_code != null ? ' exit=' + m.exit_code : ''}${text ? ' | ' + text : ''}`);
+        if (text && m.hook_event !== 'UserPromptSubmit' && rules.securityBlock(text)) {
+          noteShield(run, text, m.hook_event);
+          const item = { k: 'shield', s: '보안 검사가 메시지를 남겼어요', detail: text, at: Date.now() };
+          run.items.push(item); emit(run, { t: 'tool', item });
+        }
+        continue;
+      }
+      // 명령 결과가 회사 보안 장비에 가려졌으면 화면에 알린다 (Claude는 가려진 결과만 보고 답한다)
+      if (m.type === 'user' && !m.parent_tool_use_id && Array.isArray(m.message?.content)) {
+        const masked = m.message.content.filter(b => b.type === 'tool_result' && rules.isMaskedMark(typeof b.content === 'string' ? b.content : JSON.stringify(b.content || ''))).length;
+        if (masked) {
+          const s = '명령 결과가 회사 보안 장비에 통째로 가려져서, Claude는 그 내용을 못 봤어요';
+          const last = run.items.at(-1);
+          // 바로 앞에 보안 검사 메시지가 왔으면 한 줄로 합친다 (이유 = 그 메시지)
+          if (last?.k === 'shield' && last.detail && !last.masked && Date.now() - last.at < 10000) { last.s = s; last.masked = true; emit(run, { t: 'tool', item: null, refresh: true }); }
+          else { const item = { k: 'shield', s, masked: true }; run.items.push(item); emit(run, { t: 'tool', item }); }
+        }
         continue;
       }
       if (m.type === 'assistant' && m.error) {
@@ -405,7 +445,7 @@ async function send({ sessionId, cwd, prompt, mode, model }) {
       options: {
         cwd, resume: sessionId || undefined, permissionMode: mode,
         ...(cleanModel(model) ? { model: cleanModel(model) } : {}),
-        allowDangerouslySkipPermissions: true, includePartialMessages: true,
+        allowDangerouslySkipPermissions: true, includePartialMessages: true, includeHookEvents: true, // 보안 검사 훅 메시지를 받으려고
         pathToClaudeCodeExecutable: CLAUDE_EXE,
         // 시작하다 죽는 경우에도 이유를 result.errors로 받도록
         env: { ...process.env, CLAUDE_CODE_STARTUP_FAILURE_RESULTS: '1' },
@@ -523,6 +563,6 @@ async function rename(sessionId, title, dir) {
 
 module.exports = {
   rename, MODES, runs, listeners, broadcast, snapshot, findRun, send, answer, setMode, setModel, interrupt, close, CLAUDE_EXE,
-  bypassPolicy, getCrashes, clearCrash, readLog, ModeError, cleanupLogs,
+  bypassPolicy, getCrashes, getShieldMsgs, clearCrash, readLog, ModeError, cleanupLogs,
   _test: { pump, LOG_DIR }, // 재현 테스트용
 };

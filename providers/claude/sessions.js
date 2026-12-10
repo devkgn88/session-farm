@@ -3,6 +3,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const rules = require('../../server/rules');
 
 const PROJECTS_DIR = path.join(os.homedir(), '.claude', 'projects');
 
@@ -90,7 +91,11 @@ function parseSession(file, projectDir, stat) {
 
     if (o.type === 'user' && o.message?.role === 'user') {
       const c = o.message.content;
-      if (Array.isArray(c)) for (const b of c) if (b.type === 'tool_result') openTools.delete(b.tool_use_id);
+      if (Array.isArray(c)) for (const b of c) if (b.type === 'tool_result') {
+        openTools.delete(b.tool_use_id);
+        // 회사 보안 장비가 가린 명령 결과 (Claude는 가려진 것만 봤다)
+        const turn = s.turns.at(-1); if (turn && rules.isMaskedMark(typeof b.content === 'string' ? b.content : JSON.stringify(b.content || ''))) turn.masked = (turn.masked || 0) + 1;
+      }
       const t = textOf(c);
       if (t && t.trimStart().startsWith('[Request interrupted')) { s.lastTurnEndTs = o.timestamp; continue; }
       if (!o.isMeta && isRealPrompt(t)) {
@@ -105,6 +110,11 @@ function parseSession(file, projectDir, stat) {
 
     if (o.type === 'assistant' && o.message?.role === 'assistant') {
       if (o.message.stop_reason === 'end_turn') s.lastTurnEndTs = o.timestamp;
+      // 보안 장비가 질문을 막아서 생긴 가짜 답(API Error)은 답으로 치지 않고 '막힘'으로 표시
+      if (o.isApiErrorMessage) {
+        const why = rules.securityBlock((o.message.content || []).map(b => b.text || '').join(' '));
+        if (why) { const turn = s.turns.at(-1); if (turn) turn.blocked = why; continue; }
+      }
       for (const b of o.message.content || []) {
         if (b.type === 'text' && b.text?.trim()) {
           s.lastAnswer = b.text; s.lastAnswerTs = o.timestamp;

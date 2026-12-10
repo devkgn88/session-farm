@@ -13,7 +13,7 @@
 //   runs, listeners                        연결 목록 / 실시간 이벤트를 받을 응답들
 //   snapshot() findRun(id) send({sessionId,cwd,prompt,mode,model}) answer(run,reqId,{allow,message,answers})
 //   setMode(run,mode) setModel(run,model) interrupt(run) close(run,why) rename(id,title,cwd)
-//   getCrashes() clearCrash(id) readLog(id) cleanupLogs() bypassPolicy(cwd)
+//   getCrashes() getShieldMsgs() clearCrash(id) readLog(id) cleanupLogs() bypassPolicy(cwd)
 //   ── 계정 ──
 //   authStatus() openLogin() models() usage(force) todayTokens(sessions)
 const fs = require('fs');

@@ -38,6 +38,14 @@ function setListOpen(on) { $('#left').classList.toggle('list-open', on); $('#cro
 compactMQ.addEventListener('change', () => setListOpen(false));
 
 // ---------- 밭 ----------
+// 텃밭 칸 벽돌 쌓기: 칸마다 실제 높이를 재서 4px 줄 몇 개를 차지할지 정한다 (두 줄짜리 옆 빈자리를 한 줄짜리들이 메움)
+const BED_ROW = 4, BED_GAP = 10;
+function packBeds() {
+  for (const b of $('#beds').children) b.style.gridRowEnd = 'span ' + Math.ceil((b.offsetHeight + BED_GAP) / BED_ROW);
+}
+let bedsW = 0;
+new ResizeObserver(es => { const w = es[0].contentRect.width; if (Math.abs(w - bedsW) > 0.5) { bedsW = w; packBeds(); } }).observe($('#beds'));
+document.fonts?.ready.then(packBeds);
 let farmSig = '';
 function renderFarm() {
   // 필터 칩
@@ -55,8 +63,9 @@ function renderFarm() {
     if (!groups.has(k)) groups.set(k, { key: k, name: s.project, list: [] });
     groups.get(k).list.push(s);
   }
-  const score = g => Math.max(...g.list.map(s => ATTN[cropState(s)] * 100 + (s.id === selectedId ? 1000 : 0)));
-  const beds = [...groups.values()].sort((a, b) => score(b) - score(a) || numOf(a.list[0]) - numOf(b.list[0]));
+  // 칸 순서: 고른 작물의 칸이 맨 앞(왼쪽 위), 나머지는 처음 심은 순서 그대로 (planted가 시작 순서라 Map에 들어간 순서 = 칸의 첫 작물 순서)
+  const selBed = [...groups.values()].find(g => g.list.some(s => s.id === selectedId));
+  const beds = selBed ? [selBed, ...[...groups.values()].filter(g => g !== selBed)] : [...groups.values()];
   $('#farmSum').textContent = `텃밭 ${new Set(planted.map(bedKey)).size}칸 · 작물 ${planted.length}그루 · 최근 ${RANGE_LABEL[rangeMin] || rangeMin + '분'}`;
 
   // 구조가 같으면 다시 만들지 않고 그림만 바꾼다 (깜빡임·클릭 씹힘 방지)
@@ -87,6 +96,7 @@ function renderFarm() {
     }).join('') : `<div class="farm-empty farm-empty-plant" style="grid-column:1/-1">🌱 아직 밭이 비었어요.<br>위쪽 <b>밭 범위</b>를 늘리거나, <b>🌱 새로 심기</b>로 새 세션을 시작해 보세요.</div>`;
   }
   paintCrops();
+  packBeds();
 
   // 아래 목록: 볼 일 있는 순서
   const order = s => -(ATTN[cropState(s)] * 1e13) - (s.mtimeMs || 0);

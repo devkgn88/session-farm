@@ -1,4 +1,4 @@
-// ☀️ 날씨·시간대·계절·기념일 — 밭 위 하늘 띠, 밭 위로 날리는 꽃잎·낙엽·눈, 헤더 날짜 칠판.
+// ☀️ 시간대·계절·기념일 — 밭 위 하늘 띠, 헤더 날짜 칠판.
 // 미리 보기: 주소 끝에 ?now=2026-12-24T21:00 처럼 붙이면 그 시각으로 보인다.
 // © 2026 김가남 (Ganam Kim) · MIT License
 (function () {
@@ -166,28 +166,8 @@
     drawSky();
   }
 
-  // 밭 위로 날리는 것들: 봄 꽃잎 · 가을 낙엽 · 겨울 눈 (여름은 가끔 반딧불이, 밤에만)
-  function drawWeather() {
-    const c = document.getElementById('weatherCanvas');
-    if (!c || !c.offsetParent) return;
-    const [W, H] = canvasFit(c), g = c.getContext('2d');
-    g.clearRect(0, 0, W, H);
-    const se = season(), night = SKY[period()] === 'night';
-    const kinds = { spring: [[255, 190, 210], [255, 220, 230]], autumn: [[230, 130, 40], [200, 80, 40], [240, 180, 60]], winter: [[255, 255, 255], [225, 235, 255]], summer: [[255, 250, 140]] };
-    if (se === 'summer' && !night) return;
-    const n = se === 'winter' ? 26 : se === 'summer' ? 8 : 12;
-    for (let i = 0; i < n; i++) {
-      const speed = se === 'winter' ? 1 : 0.6;
-      const y = (Math.round(seeded(i, 21) * H) + tick * speed) % H;
-      const x = (Math.round(seeded(i, 22) * W) + Math.round(Math.sin((tick + i * 7) / 6) * 2) + Math.round(tick * (se === 'autumn' ? 0.4 : 0.15))) % W;
-      const col = kinds[se][i % kinds[se].length];
-      if (se === 'summer' && (tick + i) % 6 > 3) continue; // 반딧불이 깜빡
-      g.fillStyle = `rgba(${col.join(',')},${se === 'winter' ? 0.9 : 0.85})`;
-      g.fillRect(x, y, se === 'autumn' ? 2 : 1, 1);
-    }
-  }
-  setInterval(() => { tick++; if (!document.hidden) { drawSky(); drawWeather(); } }, 220);
-  window.addEventListener('resize', () => { drawSky(); drawWeather(); });
+  setInterval(() => { tick++; if (!document.hidden) drawSky(); }, 220);
+  window.addEventListener('resize', () => drawSky());
 
   renderBoard();
   setInterval(renderBoard, 60 * 1000);

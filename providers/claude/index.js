@@ -44,6 +44,7 @@ module.exports = {
   close: runner.close,
   rename: runner.rename,
   getCrashes: runner.getCrashes,
+  getShieldMsgs: runner.getShieldMsgs,   // 보안 검사 훅이 남긴 메시지 (세션별, 메모리)
   clearCrash: runner.clearCrash,
   readLog: runner.readLog,
   cleanupLogs: runner.cleanupLogs,

@@ -88,6 +88,9 @@ function view(s, st, now) {
     firstPrompt: s.prompts[0]?.text || '', lastPrompt: s.prompts.at(-1)?.text || '',
     prompts: s.prompts.map(p => ({ ts: p.ts, text: p.text.slice(0, 300) })),
     lastAnswer: s.lastAnswer, editedFiles: s.editedFiles, commits: s.commits,
+    // 보안 검사 훅 메시지: 마지막 질문 뒤에 온 것만
+    shieldMsgs: (ai.getShieldMsgs?.()[s.id] || []).filter(x => !s.lastPromptTs || x.at >= Date.parse(s.lastPromptTs) - 5000).map(x => x.text),
+    lastShield: s.turns.at(-1) && (s.turns.at(-1).blocked || s.turns.at(-1).masked) ? { blocked: s.turns.at(-1).blocked || null, masked: s.turns.at(-1).masked || 0 } : null,
     daysLeft: Math.max(0, Math.ceil(ai.retentionDays - age)),
     mark: st.sessions[s.id] || null,
     model: s.lastModel, tokens: s.tokens,

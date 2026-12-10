@@ -77,11 +77,11 @@ function onEvent(ev) {
       case 'delta':
         if (run) { const last = run.items.at(-1); if (last?.k === 'text') last.s += ev.d; else run.items.push({ k: 'text', s: ev.d }); }
         break;
-      case 'tool': if (run) run.items.push(ev.item); break;
+      case 'tool': if (run && ev.item) run.items.push(ev.item); else if (run && ev.refresh) { const i = run.items.findLastIndex(x => x.k === 'shield'); if (i >= 0) run.items[i] = { ...run.items[i], s: '명령 결과가 회사 보안 장비에 통째로 가려져서, Claude는 그 내용을 못 봤어요', masked: true }; } break;
       case 'perm':
         if (run) {
           run.pending.push(ev.perm); chime(true);
-          if (runOf(selectedId) !== run) addNews('waiting', { id: run.sessionId || run.key, title: titleOfRun(run) });
+          addNews('waiting', { id: run.sessionId || run.key, title: titleOfRun(run) }); // 보고 있는 작물이면 읽음으로만 남음
           const p = ev.perm, what = p.kind === 'ask' ? '❓ 질문이 있어요' : p.kind === 'plan' ? '📋 계획을 확인해 주세요' : `🔧 ${p.tool} 실행해도 될까요?`;
           desk(`🐔 ${what} · ${titleOfRun(run)}`, p.kind === 'perm' ? p.summary : (p.questions?.[0]?.question || '농부 질문함에서 답해 주세요'), { tag: 'ask-' + (run.sessionId || run.key), id: run.sessionId || run.key });
         }
@@ -93,9 +93,9 @@ function onEvent(ev) {
         if (run) { run.busy = false; run.lastErrors = ev.ok ? null : { subtype: ev.subtype, errors: ev.errors }; }
         if (!ev.ok) {
           const first = String(ev.errors?.[0] || ev.subtype || '').split('\n').filter(Boolean).slice(0, 2).join(' · ');
-          const why = `${ev.subtype === 'blocked_by_hook' ? '훅이 질문을 막았어요' : '자라다가 멈췄어요'}: ${first.slice(0, 160)}`;
+          const why = ev.shield ? '회사 보안 장비가 막았어요 (작물을 눌러 자세히 보기)' : `${ev.subtype === 'blocked_by_hook' ? '훅이 질문을 막았어요' : '자라다가 멈췄어요'}: ${first.slice(0, 160)}`;
           restorePrompt(run, why);
-          if (run) addNews(ev.subtype === 'blocked_by_hook' ? 'blocked' : 'stopped', { id: run.sessionId || run.key, title: titleOfRun(run) });
+          if (run) addNews(ev.shield ? 'shield' : ev.subtype === 'blocked_by_hook' ? 'blocked' : 'stopped', { id: run.sessionId || run.key, title: titleOfRun(run) });
           chime(true);
         }
         poll(); break;
@@ -123,6 +123,7 @@ function renderLive() {
       <div class="bubble" style="margin-bottom:8px">🧾 ${esc(run.prompt)}</div>
       <div class="answer">${run.items.map(it => it.k === 'tool'
         ? `<div class="tool-line">🔧 ${esc(it.name)} · ${esc(it.s)}</div>`
+        : it.k === 'shield' ? `<div class="shield-note">🛡️ ${esc(it.s)}${it.detail ? `<div class="shield-msg">${esc(it.detail)}</div>` : ''}</div>`
         : `<div class="live-text">${esc(it.s)}</div>`).join('')}${run.pending.length ? '<div class="tool-line">🐔 질문함에서 답을 기다려요</div>' : '<span class="cursor"></span>'}</div>`;
   });
 }
@@ -165,7 +166,7 @@ async function secretGate(boxSel, inputSel, onSend) {
   const kinds = [...new Set(found.map(f => f.type))];
   box.innerHTML = `<div class="secret-title">⚠️ 보내기 전에 확인해 주세요 — ${esc(kinds.join(', '))}처럼 보이는 게 ${found.length}개 있어요</div>
     <ul class="secret-list">${found.map(f => `<li><b>${esc(f.type)}</b> <code>${esc(f.preview)}</code></li>`).join('')}</ul>
-    <div class="secret-sub">이름표로 바꿔 보내면 이름·메일 등은 <code>[이름1]</code> 같은 이름표로 나가고, 답에서는 텃밭 화면에 원래 값으로 보여요 (짝은 이 PC에만 저장). 비밀키는 <code>[가림]</code>으로 지워져요.</div>
+    <div class="secret-sub">이름표로 바꿔 보내면 이름·메일 등은 <code>[이름1]</code> 같은 이름표로 나가고, 답에서는 텃밭 화면에 원래 값으로 보여요. 비밀키는 <code>[가림]</code>으로 지워져요.</div>
     <div class="actions">
       <button class="btn primary" data-secret="mask">🙈 이름표로 바꿔 보내기</button>
       ${r.blocksRaw ? '' : '<button class="btn warn" data-secret="raw">그대로 보내기</button>'}
@@ -326,6 +327,10 @@ function renderInbox() {
   const unread = typeof news !== 'undefined' ? news.filter(n => !n.read).length : 0;
   bar.textContent = [rest.length && `🐔 질문 ${rest.length}개`, unread && `🔔 새 알림 ${unread}개`].filter(Boolean).join(' · ') + ' — 열기';
   bar.classList.toggle('hidden', !compact || (!rest.length && !unread));
+  // 질문·알림 수가 늘었을 때만 다시 깜빡임 (애니메이션을 처음부터 다시)
+  const barCnt = rest.length + unread;
+  if (barCnt > (bar._cnt || 0)) { bar.classList.remove('flash'); void bar.offsetWidth; bar.classList.add('flash'); }
+  bar._cnt = barCnt;
   if (!rest.length && !unread && document.body.classList.contains('drawer-open') && compact) closeDrawer();
 }
 function openDrawer() { document.body.classList.add('drawer-open'); $('#drawerBackdrop').classList.remove('hidden'); }

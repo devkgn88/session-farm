@@ -80,9 +80,47 @@ function merge(a, b) {
 }
 
 // ---------- 검사 ----------
+// 눈에 안 보이는 문자(폭 없는 공백 등): 다른 화면에서 복사할 때 따라 들어와 메일 주소·이름을 쪼개 놓으면 규칙이 못 찾는다
+const INVISIBLE = /[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g;
+const stripInvisible = s => String(s || '').replace(INVISIBLE, '');
+// 지운 글에서 찾은 위치 → 원래 글의 위치
+function cleanMap(src) {
+  const idx = []; let clean = '';
+  for (let i = 0; i < src.length; i++) { INVISIBLE.lastIndex = 0; if (INVISIBLE.test(src[i])) continue; idx.push(i); clean += src[i]; }
+  idx.push(src.length);
+  return { clean, idx };
+}
+
+// 같은 글 안에서: 호칭과 함께 잡힌 이름이 뒤에서 호칭 없이 또 나오면 그것도 찾는다 ("홍길동 책임님이… 홍길동 말로는…")
+// (다른 글로 넘어가서까지 기억하지는 않는다 — 그때그때 그 글만 본다)
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const KO_AFTER = '님|씨|이|가|은|는|을|를|의|도|만|과|와|랑|이랑|에게|한테|께|더러|보고|처럼|하고';
+const KO_AFTER2 = '님|씨|한테|에게|께|이가|이는|이를|이랑|이한테|이도|이의|이와|이처럼|이하고';  // 두 글자 이름은 흔한 낱말과 겹쳐서 더 좁게
+function namesRe(list) {
+  const names = [...new Set(list.map(n => n.trim()))].filter(n => /^[가-힣]{2,4}$/.test(n) ? !rules.notName(n) : /^[A-Za-z][A-Za-z .'-]{3,}$/.test(n) && /[ .-]/.test(n));
+  const ko3 = names.filter(n => /^[가-힣]{3,4}$/.test(n)), ko2 = names.filter(n => /^[가-힣]{2}$/.test(n)), en = names.filter(n => !/^[가-힣]+$/.test(n));
+  const parts = [];
+  if (ko3.length) parts.push(`(?<![가-힣])(?:${ko3.map(esc).join('|')})(?=[^가-힣]|$|${KO_AFTER})`);
+  if (ko2.length) parts.push(`(?<![가-힣])(?:${ko2.map(esc).join('|')})(?=[^가-힣]|$|${KO_AFTER2})`);
+  if (en.length) parts.push(`\\b(?:${en.map(esc).join('|')})\\b`);
+  return parts.length ? new RegExp(parts.join('|'), 'g') : null;
+}
+function scanAgain(src, found) {
+  const re = namesRe(found.filter(f => f.kind === 'name').map(f => src.slice(f.start, f.end))); if (!re) return found;
+  let m;
+  while ((m = re.exec(src))) {
+    const start = m.index, end = start + m[0].length;
+    if (!found.some(f => start < f.end && end > f.start)) found.push({ type: '사람 이름', start, end, preview: rules.preview(m[0]), kind: 'name' });
+  }
+  return found.sort((a, b) => a.start - b.start);
+}
+
 async function scan(text) {
   const { level, scannerPath } = settings();
-  let found = rules.scan(String(text || '')).map(f => ({ ...f, kind: f.kind || 'secret' }));
+  const src = String(text || '');
+  const { clean, idx } = cleanMap(src);
+  let found = scanAgain(clean, rules.scan(clean).map(f => ({ ...f, kind: f.kind || 'secret' })))
+    .map(f => ({ ...f, start: idx[f.start], end: f.end > 0 ? idx[f.end - 1] + 1 : 0 }));
   if (level === 'light') found = found.filter(f => f.kind === 'secret');
   if (level === 'tight' && scannerPath) found = merge(found, (await externalScan(text, scannerPath)).found);
   return found;
@@ -98,9 +136,14 @@ const PREFIX = {
   en: { '사람 이름': 'Name', '이메일 주소': 'Email', '휴대폰 번호': 'Phone', '주민등록번호': 'IDNo', '계좌 번호': 'Account', '카드 번호': 'Card' },
 };
 const NOTES = {
-  ko: '\n\n(참고: [이름1]·[메일1] 같은 대괄호 표시는 개인정보를 바꿔 둔 이름표예요. 답에서도 바꾸지 말고 그대로 써 주세요.)',
-  en: '\n\n(Note: bracketed labels like [Name1] or [Email1] are tags that replace personal data. Keep them exactly as they are in your answer.)',
+  ko: '\n\n(참고: [이름1]·[메일1] 같은 대괄호 표시는 개인정보를 바꿔 둔 이름표예요. 그 부분만 바꿨고 나머지 내용은 그대로 다 보낸 거예요. 답에서도 이름표는 바꾸지 말고 그대로 써 주세요.)',
+  en: '\n\n(Note: bracketed labels like [Name1] or [Email1] are tags that replace personal data. Only those parts were replaced; the rest of the message is complete as written. Keep the tags exactly as they are in your answer.)',
 };
+// 예전 안내 문장: 지난 대화를 화면에 보여줄 때 이것도 지운다
+const OLD_NOTES = [
+  '\n\n(참고: [이름1]·[메일1] 같은 대괄호 표시는 개인정보를 바꿔 둔 이름표예요. 답에서도 바꾸지 말고 그대로 써 주세요.)',
+  '\n\n(Note: bracketed labels like [Name1] or [Email1] are tags that replace personal data. Keep them exactly as they are in your answer.)',
+];
 function loadAliases() { try { const j = JSON.parse(fs.readFileSync(ALIAS_FILE, 'utf8')); return { byAlias: j.byAlias || {}, byOrig: j.byOrig || {}, n: j.n || {} }; } catch { return { byAlias: {}, byOrig: {}, n: {} }; } }
 let db = loadAliases();
 const saveAliases = () => { try { fs.writeFileSync(ALIAS_FILE, JSON.stringify(db, null, 1)); } catch {} };
@@ -116,7 +159,7 @@ function aliasFor(type, orig, lang) {
 async function pseudonymize(text, lang = 'ko') {
   if (!PREFIX[lang]) lang = 'ko';
   const NOTE = NOTES[lang];
-  let out = String(text || ''), used = 0;
+  let out = stripInvisible(text), used = 0;
   const found = await scan(out);
   for (const f of [...found].sort((a, b) => b.start - a.start)) {
     const orig = out.slice(f.start, f.end);
@@ -132,7 +175,7 @@ const jsonPart = s => JSON.stringify(s).slice(1, -1);
 function restoreJson(json) {
   const entries = Object.entries(db.byAlias);
   let s = json;
-  for (const n of Object.values(NOTES)) { const p = jsonPart(n); if (s.includes(p)) s = s.split(p).join(''); }
+  for (const n of [...Object.values(NOTES), ...OLD_NOTES]) { const p = jsonPart(n); if (s.includes(p)) s = s.split(p).join(''); }
   if (!entries.length) return s;
   for (const [a, o] of entries) if (s.includes(a)) s = s.split(a).join(jsonPart(o));
   return s;
